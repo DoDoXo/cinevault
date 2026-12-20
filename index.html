@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <title>影匣 CineVault</title>
+    <meta name="theme-color" content="#0a0c10" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="影匣" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="format-detection" content="telephone=no" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" href="./icons/icon-192.png" />
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #0a0c10;
+        color: #fff;
+      }
+      #boot {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+        gap: 14px;
+        font: 15px/1.4 -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;
+        color: #9aa3b2;
+      }
+      #boot .ring {
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        border: 3px solid #1e2633;
+        border-top-color: #4f8cff;
+        animation: bootspin 0.9s linear infinite;
+      }
+      @keyframes bootspin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+    </style>
+    <script type="module" crossorigin src="./assets/index-CCZM3utK.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-DmD_Ouk3.css">
+  </head>
+  <body>
+    <div id="root"><div id="boot"><div class="ring"></div><div>正在打开影匣…</div></div></div>
+  </body>
+</html>
