@@ -1,5 +1,5 @@
 /* 影匣 PWA Service Worker：缓存 App 外壳，接口请求一律走网络 */
-const CACHE = 'cinevault-shell-v3'
+const CACHE = 'cinevault-shell-v4'
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png']
 
 self.addEventListener('install', (event) => {
