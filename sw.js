@@ -1,5 +1,5 @@
-/* 影匣 PWA Service Worker：缓存 App 外壳，接口请求一律走网络 */
-const CACHE = 'cinevault-shell-v27'
+/* 影匣 PWA Service Worker：外壳支持云端热更新与离线兜底，采集接口走网络 */
+const CACHE = 'cinevault-shell-v28'
 const SHELL = ['./', './index.html', './manifest.webmanifest', './assets/kanju-C7v9K2mP.js', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png']
 
 self.addEventListener('install', (event) => {
@@ -15,13 +15,29 @@ self.addEventListener('activate', (event) => {
   )
 })
 
+function fetchWithTimeout(req, ms, cacheMode) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('timeout')), ms)
+    fetch(req.url, { cache: cacheMode, credentials: 'same-origin' }).then(
+      (res) => {
+        clearTimeout(timer)
+        resolve(res)
+      },
+      (err) => {
+        clearTimeout(timer)
+        reject(err)
+      }
+    )
+  })
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request
   if (req.method !== 'GET') return
   const url = new URL(req.url)
   if (url.origin !== self.location.origin) return // 采集站 / 图片 / 视频走网络
 
-  // 页面导航：网络优先并绕过浏览器 HTTP 缓存，离线时才回退缓存的 index.html
+  // 页面导航：网络优先并绕过浏览器 HTTP 缓存，离线时回退缓存的 index.html
   if (req.mode === 'navigate') {
     event.respondWith(
       fetch(req.url, { cache: 'no-store', credentials: 'same-origin' })
@@ -37,7 +53,23 @@ self.addEventListener('fetch', (event) => {
     return
   }
 
-  // 带哈希的静态资源可长期走缓存；其余文件同样缓存优先
+  // 脚本与样式：网络优先（2.5 秒超时回退缓存），保证同文件名推送更新后 iOS/Android 都能立刻生效
+  if (/\.(?:js|css)$/i.test(url.pathname)) {
+    event.respondWith(
+      fetchWithTimeout(req, 2500, 'no-cache')
+        .then((res) => {
+          if (res.ok) {
+            const copy = res.clone()
+            void caches.open(CACHE).then((c) => c.put(req, copy))
+          }
+          return res
+        })
+        .catch(() => caches.match(req))
+    )
+    return
+  }
+
+  // 图标与其他静态资源：缓存优先
   event.respondWith(
     caches.match(req).then((hit) => {
       if (hit) return hit

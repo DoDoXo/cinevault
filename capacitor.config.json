@@ -2,6 +2,14 @@
   "appId": "com.dodoxo.cinevault",
   "appName": "影匣",
   "webDir": "www",
+  "server": {
+    "url": "https://dodoxo.github.io/cinevault/",
+    "cleartext": false,
+    "errorPath": "offline.html",
+    "allowNavigation": [
+      "dodoxo.github.io"
+    ]
+  },
   "android": {
     "allowMixedContent": true,
     "backgroundColor": "#07090F"

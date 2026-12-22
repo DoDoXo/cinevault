@@ -9,6 +9,7 @@ fs.mkdirSync(out, { recursive: true });
 const items = [
   ".nojekyll",
   "index.html",
+  "offline.html",
   "manifest.webmanifest",
   "sw.js",
   "assets",
