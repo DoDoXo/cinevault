@@ -1,0 +1,17 @@
+{
+  "appId": "com.dodoxo.cinevault",
+  "appName": "影匣",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": true,
+    "backgroundColor": "#07090F"
+  },
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    },
+    "CapacitorCookies": {
+      "enabled": true
+    }
+  }
+}
