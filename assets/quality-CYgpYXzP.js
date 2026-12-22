@@ -10,16 +10,25 @@ else if(/\bav1\b|av01/.test(e))t.push("AV1");
 if(/60\s*fps|60帧|高帧率/.test(e))t.push("60fps");
 return t}
 export function q(a){
-const e=(a||"").toLowerCase(),sp=s(a);
-const r=/(^|[^a-z0-9])(4k|2160p?|uhd|3840\s*[x×]\s*\d+|4096\s*[x×]\s*\d+)([^a-z0-9]|$)/.test(e)||e.includes("4k")||e.includes("2160")?{label:"4K",rank:6}
-:/(^|[^a-z0-9])(2k|1440p?|qhd|2560\s*[x×]\s*\d+)([^a-z0-9]|$)/.test(e)||e.includes("1440")?{label:"2K",rank:5}
-:e.includes("原盘")||/(^|[^a-z0-9])(remux|bdmv)([^a-z0-9]|$)/.test(e)?{label:"原盘",rank:5}
-:e.includes("蓝光")||/(^|[^a-z0-9])(bluray|blu-ray|bdrip)([^a-z0-9]|$)/.test(e)?{label:"蓝光",rank:4}
-:/(^|[^a-z0-9])(1080p?|fhd|full\s*hd|1920\s*[x×]\s*\d+)([^a-z0-9]|$)/.test(e)||e.includes("1080")?{label:"1080P",rank:3}
-:/(^|[^a-z0-9])(720p?|1280\s*[x×]\s*\d+)([^a-z0-9]|$)/.test(e)||e.includes("720")?{label:"720P",rank:2}
-:/(^|[^a-z0-9])(540p?)([^a-z0-9]|$)/.test(e)?{label:"540P",rank:2}
-:e.includes("高清")||e.includes("超清")||/(^|[^a-z0-9])hd([^a-z0-9]|$)/.test(e)?{label:"高清",rank:2}
-:e.includes("标清")||e.includes("480")?{label:"标清",rank:1}
-:null;
+const raw=String(a||""),e=raw.toLowerCase(),sp=s(raw);
+let r=null;
+const dm=/(\d{3,4})\s*[x×]\s*(\d{3,4})/.exec(e);
+if(dm){
+  const w=Number(dm[1]),h=Number(dm[2]),hi=Math.max(w,h),lo=Math.min(w,h);
+  r=hi>=3600||lo>=2000?{label:"4K",rank:6}:hi>=2400||lo>=1400?{label:"2K",rank:5}:hi>=1800||lo>=1000?{label:"1080P",rank:3}:hi>=1260||lo>=700?{label:"720P",rank:2}:{label:`${lo||hi}P`,rank:1};
+}
+if(!r){
+  const clean=e.replace(/\d{3,4}\s*[x×]\s*\d{3,4}/g," ");
+  r=/(^|[^a-z0-9])(4k|2160p?|uhd)([^a-z0-9]|$)/.test(clean)||clean.includes("4k")||clean.includes("2160")?{label:"4K",rank:6}
+  :/(^|[^a-z0-9])(2k|1440p?|qhd)([^a-z0-9]|$)/.test(clean)||clean.includes("1440")?{label:"2K",rank:5}
+  :clean.includes("原盘")||/(^|[^a-z0-9])(remux|bdmv)([^a-z0-9]|$)/.test(clean)?{label:"原盘",rank:5}
+  :clean.includes("蓝光")||/(^|[^a-z0-9])(bluray|blu-ray|bdrip)([^a-z0-9]|$)/.test(clean)?{label:"蓝光",rank:4}
+  :/(^|[^a-z0-9])(1080p?|fhd|full\s*hd)([^a-z0-9]|$)/.test(clean)||clean.includes("1080")?{label:"1080P",rank:3}
+  :/(^|[^a-z0-9])(720p?)([^a-z0-9]|$)/.test(clean)||clean.includes("720")?{label:"720P",rank:2}
+  :/(^|[^a-z0-9])(540p?)([^a-z0-9]|$)/.test(clean)?{label:"540P",rank:1}
+  :clean.includes("高清")||clean.includes("超清")||/(^|[^a-z0-9])hd([^a-z0-9]|$)/.test(clean)?{label:"高清",rank:2}
+  :clean.includes("标清")||clean.includes("480")?{label:"标清",rank:1}
+  :null;
+}
 if(r){r.specs=sp;return r}
 return sp.length?{label:sp[0],rank:sp[0]==="杜比视界"||sp[0]==="HDR10+"||sp[0]==="HDR"||sp[0]==="原盘"?5:3,specs:sp}:null}

@@ -17,3 +17,24 @@ html[data-platform=ios] .player.landscape-active .top{padding-top:max(8px,env(sa
 html[data-platform=ios] .player.landscape-active .bottom{padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right));padding-bottom:max(8px,env(safe-area-inset-bottom))}
 .player[data-upscaling="true"] video.has-frame{opacity:0.002}
 .player{overflow:clip!important}
+:root{--vt-dur:.22s;--vt-ease:cubic-bezier(.22,1,.36,1)}
+@keyframes cvSlideInR{0%{opacity:.94;transform:translate3d(26px,0,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+@keyframes cvSlideInL{0%{opacity:.94;transform:translate3d(-22px,0,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+@keyframes cvDetailUp{0%{opacity:.95;transform:translate3d(0,18px,0) scale(.985)}to{opacity:1;transform:translate3d(0,0,0) scale(1)}}
+@keyframes cvPlayerExit{0%{opacity:.96;transform:scale(.975)}to{opacity:1;transform:scale(1)}}
+html[data-vt-fallback=fwd] .app>.page{animation:cvSlideInR .22s var(--vt-ease) both!important}
+html[data-vt-fallback=back] .app>.page{animation:cvSlideInL .22s var(--vt-ease) both!important}
+html[data-vt-fallback=to-detail] .app>.page{animation:cvDetailUp .24s var(--vt-ease) both!important}
+html[data-vt-fallback=to-player] .app>.page{animation:cvDetailUp .2s var(--vt-ease) both!important}
+html[data-vt-fallback=from-player] .app>.page{animation:cvPlayerExit .2s var(--vt-ease) both!important}
+html,body,#root,.app{background:#05070d}
+.app>.page{will-change:transform,opacity;backface-visibility:hidden}
+html[data-perf=mobile] .ambient__orb,html[data-platform=ios] .ambient__orb,html[data-platform=android] .ambient__orb{animation:none!important;will-change:auto!important;opacity:.34}
+html[data-perf=mobile] .ambient__grain,html[data-platform=ios] .ambient__grain,html[data-platform=android] .ambient__grain{display:none!important}
+html[data-perf=mobile] .tap-stagger>*,html[data-platform=ios] .tap-stagger>*,html[data-platform=android] .tap-stagger>*{animation:none!important;opacity:1!important;transform:none!important}
+html[data-perf=mobile] .poster img,html[data-platform=ios] .poster img,html[data-platform=android] .poster img{transform:none!important;transition:opacity .2s ease!important}
+html[data-perf=mobile] .vod-card,html[data-perf=mobile] .card,html[data-platform=ios] .vod-card,html[data-platform=android] .vod-card{contain:layout style paint}
+html[data-perf=mobile] .grid>.vod-card,html[data-platform=ios] .grid>.vod-card,html[data-platform=android] .grid>.vod-card{content-visibility:auto;contain-intrinsic-size:150px 250px}
+html[data-perf=mobile] .row-scroll,html[data-perf=mobile] .page,html[data-platform=ios] .row-scroll{-webkit-overflow-scrolling:touch}
+html[data-platform=ios] .dock__inner{-webkit-backdrop-filter:blur(12px)!important;backdrop-filter:blur(12px)!important;transform:translate3d(0,0,0)}
+html[data-perf=mobile] .sheet,html[data-perf=mobile] .modal,html[data-perf=mobile] .btn,html[data-perf=mobile] .chip,html[data-perf=mobile] .player .top .icon-btn,html[data-perf=mobile] .player .pbtn{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}

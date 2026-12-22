@@ -3,10 +3,10 @@ const Q=[
 {re:/4k|2160p?|3840\s*[x×]\s*\d+|4096\s*[x×]\s*\d+|uhd/i,label:"4K",rank:6},
 {re:/2k|1440p?|2560\s*[x×]\s*\d+|qhd/i,label:"2K",rank:5},
 {re:/原盘|remux|bdmv|bdrip/i,label:"原盘",rank:5},
-{re:/蓝光|blu-?ray/i,label:"蓝光",rank:4},
-{re:/1080p?|fhd|full\s*hd|1920\s*[x×]\s*\d+/i,label:"1080P",rank:4},
-{re:/720p?|1280\s*[x×]\s*\d+/i,label:"720P",rank:3},
-{re:/540p?|960\s*[x×]\s*\d+/i,label:"540P",rank:2},
+{re:/蓝光|blu-ray/i,label:"蓝光",rank:4},
+{re:/1080(?!\s*[x×]\s*[0-6]\d{2})p?|fhd|full\s*hd|1920\s*[x×]\s*\d+/i,label:"1080P",rank:4},
+{re:/720p?|1280\s*[x×]\s*\d+/i,label:"720P",rank:2},
+{re:/540p?|960\s*[x×]\s*\d+|1080\s*[x×]\s*[0-6]\d{2}/i,label:"540P",rank:1},
 {re:/480p?|360p?|标清|\bsd\b/i,label:"标清",rank:1},
 {re:/超清|高清|\bhd\b/i,label:"高清",rank:2}
 ];
@@ -186,10 +186,15 @@ function ee(e,n,t,s,i,a){
 const o=j(),r=I(e,n,t,s),l=Date.now(),c=o[r]??{ok:0,fail:0,lastMs:0,lastAt:0,lastOkAt:0};
 i?(c.ok=Math.min(99,c.ok+1),c.lastOkAt=l,a!=null&&Number.isFinite(a)&&a>=0&&(c.lastMs=Math.round(c.lastMs>0?c.lastMs*.35+a*.65:a))):c.fail=Math.min(99,c.fail+1),c.lastAt=l,o[r]=c,G()}
 function Y(e,n=0){
-const t=`${e.name} ${P(e.name,n)}`,s=e.episodes[0]?.url??"",i=M(`${t} ${s}`);
-if(i){const a=i.rank>=6?42:i.rank>=5?36:i.rank>=4?30:i.rank>=3?26:i.rank>=2?15:8;return{label:i.label,score:a}}
-return/\.mp4(\?|#|$)/.test(s.toLowerCase())?{label:"待探测",score:17}:/m3u8/.test(`${t} ${s}`.toLowerCase())?{label:"待探测",score:12}:{label:"待探测",score:8}}
-const O=/(非凡|量子|光速|红牛|索尼|暴风|极速|无尽|OK资源|百度采集|最大|如意|魔都|爱坤|茅台|艾旦)/;
+const t=`${e.name} ${P(e.name,n)}`,s=e.episodes[0]?.url??"",meta=s?getStreamMeta(s):null,i=meta?.label&&meta.label!=="单线流"?M(meta.label)||M(`${t} ${s}`):M(`${t} ${s}`);
+if(i){
+  let a=i.rank>=6?72:i.rank>=5?62:i.rank>=4?52:i.rank>=2?14:6;
+  const mb=meta?.mbps?parseFloat(meta.mbps):0;
+  if(mb>0&&mb<1.0)a=Math.max(4,a-18);
+  return{label:i.label,score:a}}
+if(/^kanju:\/\//i.test(s))return{label:"高清",score:28};
+return/\.mp4(\?|#|$)/.test(s.toLowerCase())?{label:"待探测",score:22}:/m3u8/.test(`${t} ${s}`.toLowerCase())?{label:"待探测",score:12}:{label:"待探测",score:8}}
+const O=/(官方|4K海外|魔都|爱奇艺|非凡|茅台)/;
 function z(e,n,t,s,i){
 const a=Y(e,n),o=P(e.name,n);
 let r=a.score;

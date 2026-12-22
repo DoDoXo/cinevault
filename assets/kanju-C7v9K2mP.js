@@ -355,12 +355,12 @@ function ticketOfOption(o) {
 function lineRank(o) {
   const txt = `${o.provider_id || ""} ${o.label || ""} ${o.name || ""}`;
   let s = 0;
-  if (/4k|2160/i.test(txt)) s += 500;
-  if (/cloudflare/i.test(txt)) s += 260;
-  if (/官方|bytevod|bytedance/i.test(txt)) s += 180;
-  if (/1080/i.test(txt)) s += 90;
-  if (ticketOfOption(o)) s += 40;
-  if (/hongniu|ffzy|lzi|ikun|jszy|bfzy/i.test(txt)) s += 10;
+  if (/4k|2160/i.test(txt)) s += 800;
+  if (/cloudflare/i.test(txt)) s += 380;
+  if (/官方|bytevod|bytedance/i.test(txt)) s += 260;
+  if (/1080/i.test(txt)) s += 160;
+  if (ticketOfOption(o)) s += 60;
+  if (/hongniu|ffzy|lzi|ikun|jszy|bfzy|guangsu|subo|jisu|huohu|wujin|suoni|xigua|yyzy/i.test(txt)) s -= 120;
   return s;
 }
 
@@ -368,7 +368,8 @@ function formatLineName(o, idx) {
   const rawLabel = String(o.label || o.provider_id || `线路${idx + 1}`).trim();
   if (/4k/i.test(rawLabel)) return rawLabel;
   if (/1080/i.test(rawLabel)) return rawLabel;
-  if (/官方|bytevod/i.test(rawLabel + (o.provider_id || ""))) return `${rawLabel} · 高清`;
+  if (/bytevod-cloudflare/i.test(o.provider_id || "") || /海外-官方/i.test(rawLabel)) return `${rawLabel} · 1080P`;
+  if (/官方|bytevod/i.test(rawLabel + (o.provider_id || ""))) return `${rawLabel} · 1080P`;
   return rawLabel;
 }
 
@@ -391,13 +392,16 @@ export async function kanjuDetail(site, vodId) {
     options = Array.isArray(pb?.line_options) ? pb.line_options : [];
   }
 
-  const usable = options
+  const usableAll = options
     .filter(o => {
       const u = String(o.url || "").trim();
       if (/^Dong-/i.test(u)) return false;
       return Boolean(ticketOfOption(o) || /^https?:\/\//i.test(u));
     })
     .sort((a, b) => lineRank(b) - lineRank(a));
+
+  const hiOnly = usableAll.filter(o => lineRank(o) > 0);
+  const usable = hiOnly.length ? [...hiOnly, ...usableAll.filter(o => lineRank(o) <= 0).slice(0, 3)] : usableAll;
 
   const lines = usable.map((o, lineIdx) => {
     const pId = String(o.provider_id || "");
@@ -446,9 +450,13 @@ async function resolveTicket(ticket) {
       throw err;
     }
   }
-  const url = String(res?.url || res?.line?.url || res?.stream?.url || res?.data?.url || "").trim();
+  let url = String(res?.url || res?.line?.url || res?.stream?.url || res?.data?.url || "").trim();
   if (!/^https?:\/\//i.test(url)) throw new Error("看剧AI 未返回有效的视频地址");
   const isHls = res?.url_kind === "hls" || /\.m3u8(\?|#|$)/i.test(url) || /\/m3u8\//i.test(url);
+  if (!isHls && !isNative() && !isDesktop()) {
+    // Disguised MP4 (e.g. bytevod-lv2 returning image/jpeg) needs proper video/mp4 Content-Type for iOS Safari
+    url = `${DEFAULT_CF_PROXY.replace("?url={url}", "")}?mime=mp4&url=${encodeURIComponent(url)}`;
+  }
   return { url, isHls };
 }
 
