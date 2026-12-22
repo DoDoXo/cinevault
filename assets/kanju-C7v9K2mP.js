@@ -5,6 +5,7 @@
 
 const KANJU_HOST = "kanju.ai";
 const KANJU_BASE = "https://kanju.ai";
+const DEFAULT_CF_PROXY = "https://cinevault-proxy.lidodoxoxo.workers.dev/?url={url}";
 const SIGN_KEY = "557d0e4ae929f438da6bd84412374e6086b8af09b3fed54bf22601d5bf8c54a0";
 const PROTO_VER = "2026-07-05.library-v2.playback-v1";
 const CLIENT_NAME = "dianyingtiantang-frontend";
@@ -161,9 +162,9 @@ function isLocalhost() {
   }
 }
 
-function getCustomProxy() {
+function getEffectiveProxy() {
   const p = String(readSettings().corsProxy || "").trim();
-  if (!p || /proxy\.cors\.dev/i.test(p)) return "";
+  if (!p || /proxy\.cors\.dev/i.test(p)) return DEFAULT_CF_PROXY;
   return p;
 }
 
@@ -174,7 +175,7 @@ function formatProxyUrl(proxyBase, targetUrl) {
 }
 
 export function isKanjuAvailable() {
-  return isNative() || isDesktop() || Boolean(getCustomProxy()) || isLocalhost();
+  return true;
 }
 
 function buildSignedHeaders(method, pathQuery, hasBody) {
@@ -197,7 +198,9 @@ function buildSignedHeaders(method, pathQuery, hasBody) {
 
 function captureSessionCookie(headers) {
   if (!headers) return;
-  const raw = headers["set-cookie"] || headers["Set-Cookie"];
+  const raw = typeof headers.get === "function"
+    ? (headers.get("x-cv-set-cookie") || headers.get("set-cookie"))
+    : (headers["x-cv-set-cookie"] || headers["set-cookie"] || headers["Set-Cookie"]);
   if (!raw) return;
   const text = Array.isArray(raw) ? raw.join("; ") : String(raw);
   const m = /ai_movie_session=([^;\s,]+)/g;
@@ -235,12 +238,17 @@ async function kanjuRequest(method, pathQuery, body, timeoutMs = 8000) {
   }
 
   let targetUrl = "";
+  const reqHeaders = { ...headers };
+  const customRaw = String(readSettings().corsProxy || "").trim();
+  const hasCustomNonCorsDev = Boolean(customRaw && !/proxy\.cors\.dev/i.test(customRaw));
   if (isDesktop()) targetUrl = KANJU_BASE + pathQuery;
   else {
-    const customProxy = getCustomProxy();
-    if (customProxy) targetUrl = formatProxyUrl(customProxy, KANJU_BASE + pathQuery);
-    else if (isLocalhost()) targetUrl = "/__kanju" + pathQuery;
-    else throw new Error("看剧AI 需在 iOS/Android App 内使用，或在「设置 → 跨域代理」填入自建 Worker 代理");
+    if (isLocalhost() && !hasCustomNonCorsDev) {
+      targetUrl = "/__kanju" + pathQuery;
+    } else {
+      targetUrl = formatProxyUrl(getEffectiveProxy(), KANJU_BASE + pathQuery);
+      if (sessionCookie) reqHeaders["x-cv-cookie"] = sessionCookie;
+    }
   }
 
   const ctrl = new AbortController();
@@ -248,15 +256,16 @@ async function kanjuRequest(method, pathQuery, body, timeoutMs = 8000) {
   try {
     const init = {
       method: upperMethod,
-      headers,
+      headers: reqHeaders,
       signal: ctrl.signal
     };
     if (hasBody) init.body = typeof body === "string" ? body : JSON.stringify(body);
     const res = await fetch(targetUrl, init);
+    captureSessionCookie(res.headers);
     const text = await res.text();
     let json = null;
     try { json = JSON.parse(text); } catch {}
-    if (res.status === 404 && isLocalhost() && !getCustomProxy()) {
+    if (res.status === 404 && isLocalhost() && !hasCustomNonCorsDev) {
       throw new Error("本地预览未启用代理或需在 App 端使用看剧AI");
     }
     if (res.status === 429) {
