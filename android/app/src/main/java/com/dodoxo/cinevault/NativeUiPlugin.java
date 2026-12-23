@@ -137,7 +137,7 @@ public class NativeUiPlugin extends Plugin {
         }
         Intent intent = new Intent(activity, NativePlayerActivity.class);
         intent.putExtra(NativePlayerActivity.EXTRA_URL, url.trim());
-        intent.putExtra(NativePlayerActivity.EXTRA_TITLE, call.getString("title", "影匣"));
+        intent.putExtra(NativePlayerActivity.EXTRA_TITLE, call.getString("title", "幕境"));
         Double posSec = call.getDouble("position", 0.0);
         intent.putExtra(NativePlayerActivity.EXTRA_POSITION_MS, Math.max(0L, Math.round((posSec != null ? posSec : 0.0) * 1000.0)));
         JSObject headersObj = call.getObject("headers");

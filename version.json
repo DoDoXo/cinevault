@@ -1,7 +1,7 @@
 {
-  "version": "1.8.0",
-  "nativeVersionCode": 180,
-  "notes": "1. 正式启用影匣独立专属域名 https://yingxia.cc.cd/（与音乐播放器彻底分离，支持国内高速访问与自动 HTTPS）\n2. 内置视频代理与安卓 APK 更新镜像全面切换至 yingxia.cc.cd 同源通道\n3. 安卓 App 底座入口升级至独立域名（v1.7.0 用户可直接在 App 内读进度条一键下载并弹出安装界面）",
+  "version": "2.0.0",
+  "nativeVersionCode": 200,
+  "notes": "1. 全新品牌升级「幕境 LUMIÈRE」：全新黑曜石液态银白光学棱镜高定图标与静奢影院视觉\n2. 修复关键缓存缺陷：Service Worker 彻底放行同源 /api/proxy 通道，避免片源列表与流媒体分片误入离线缓存\n3. 全链路默认代理升级至专属域名 yingxia.cc.cd，修复离线重连页旧地址与安卓全屏播放器返回状态栏残留",
   "apkUrl": "https://github.com/DoDoXo/cinevault/releases/download/latest-apk/CineVault-latest.apk",
   "apkMirrorUrl": "https://yingxia.cc.cd/api/proxy?url=https%3A%2F%2Fgithub.com%2FDoDoXo%2Fcinevault%2Freleases%2Fdownload%2Flatest-apk%2FCineVault-latest.apk"
 }

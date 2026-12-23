@@ -205,6 +205,14 @@ public class NativePlayerActivity extends AppCompatActivity {
     }
 
     @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) {
+            enterFullscreen();
+        }
+    }
+
+    @Override
     public void onBackPressed() {
         finishWithResult();
     }

@@ -1,6 +1,6 @@
-/* 影匣 PWA Service Worker：外壳支持云端热更新与离线兜底，采集接口走网络 */
-const CACHE = 'cinevault-shell-v39'
-const SHELL = ['./', './index.html', './manifest.webmanifest', './assets/kanju-C7v9K2mP.js', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png']
+/* 幕境 LUMIÈRE PWA Service Worker：外壳支持云端热更新与离线兜底，采集接口与同源代理走网络 */
+const CACHE = 'lumiere-shell-v40'
+const SHELL = ['./', './index.html', './manifest.webmanifest', './assets/kanju-C7v9K2mP.js', './icons/icon-192.png?v=2', './icons/icon-512.png?v=2', './icons/apple-touch-icon.png?v=2']
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()))
@@ -36,6 +36,7 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return
   const url = new URL(req.url)
   if (url.origin !== self.location.origin) return // 采集站 / 图片 / 视频走网络
+  if (url.pathname.startsWith('/api/')) return // 同源 /api/proxy 实时穿透，严禁写入离线缓存
 
   // 版本清单永远实时请求，不走离线缓存
   if (/\/version\.json$/i.test(url.pathname)) {
