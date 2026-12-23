@@ -12,12 +12,17 @@ const MAX_PEERS = 2;
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (url.pathname === "/" || url.pathname === "/health") {
+    // 既支持 workers.dev 根路径，也支持挂在主站同源路由 yingxia.cc.cd/watch-api/* 下
+    let path = url.pathname;
+    if (path === "/watch-api" || path.startsWith("/watch-api/")) {
+      path = path.slice("/watch-api".length) || "/";
+    }
+    if (path === "/" || path === "/health") {
       return new Response(JSON.stringify({ ok: true, service: "cinevault-watch" }), {
         headers: { "content-type": "application/json; charset=utf-8" },
       });
     }
-    const m = url.pathname.match(/^\/room\/([A-Z0-9]{6})\/ws$/);
+    const m = path.match(/^\/room\/([A-Z0-9]{6})\/ws$/);
     if (!m) return new Response("Not Found", { status: 404 });
     if ((request.headers.get("Upgrade") || "").toLowerCase() !== "websocket") {
       return new Response("Expected WebSocket", { status: 426 });

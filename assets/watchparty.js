@@ -3,7 +3,19 @@
  * 能力：2 人同步观影（房主控场）/ 文字聊天 / WebRTC 点对点语音
  */
 (() => {
-  const WS_BASE = 'wss://cinevault-watch.lidodoxoxo.workers.dev';
+  // 房间服务地址：优先同源 /watch-api（走主站 yingxia.cc.cd，国内可直连），连不上再回退 workers.dev
+  const WS_BASES = (() => {
+    const list = [];
+    try {
+      if (/^https?:$/.test(location.protocol)) {
+        const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+        list.push(`${proto}//${location.host}/watch-api`);
+      }
+    } catch (_) {}
+    list.push('wss://yingxia.cc.cd/watch-api');
+    list.push('wss://cinevault-watch.lidodoxoxo.workers.dev');
+    return list.filter((v, i) => v && list.indexOf(v) === i);
+  })();
   const ICE_SERVERS = [
     { urls: 'stun:stun.cloudflare.com:3478' },
     { urls: 'stun:stun.l.google.com:19302' },
@@ -15,6 +27,7 @@
     code: '',
     role: '', // host | guest
     ws: null,
+    wsBaseIdx: 0,
     connected: false,
     peerOnline: false,
     roomFull: false,
@@ -356,17 +369,20 @@
     renderRoom();
     updateRoomStatus();
     let ws;
+    const base = WS_BASES[S.wsBaseIdx % WS_BASES.length];
     try {
-      ws = new WebSocket(`${WS_BASE}/room/${S.code}/ws`);
+      ws = new WebSocket(`${base}/room/${S.code}/ws`);
     } catch (e) {
       toast('无法连接放映厅服务');
       S.connected = false;
       updateRoomStatus();
       return;
     }
+    let opened = false;
     S.ws = ws;
     ws.onopen = () => {
       if (S.ws !== ws) return;
+      opened = true;
       S.connected = true;
       S.retries = 0;
       updateRoomStatus();
@@ -389,11 +405,12 @@
       }
       if (S.closingByUser) return;
       updateRoomStatus();
-      // 自动重连（最多 5 次）
+      // 自动重连（最多 5 次）；没连通过就立刻换下一条线路（同源 /watch-api ↔ workers.dev）
       if (S.retries < 5) {
+        if (!opened && WS_BASES.length > 1) S.wsBaseIdx = (S.wsBaseIdx + 1) % WS_BASES.length;
         S.retries += 1;
         clearTimeout(S.retryTimer);
-        S.retryTimer = setTimeout(() => { if (S.code && !S.closingByUser) connect(); }, 1500 * S.retries);
+        S.retryTimer = setTimeout(() => { if (S.code && !S.closingByUser) connect(); }, opened ? 1500 * S.retries : 600);
       } else {
         toast('放映厅连接已断开');
       }
@@ -412,6 +429,7 @@
     clearTimeout(S.retryTimer);
     S.code = '';
     S.role = '';
+    S.wsBaseIdx = 0;
     S.connected = false;
     S.peerOnline = false;
     S.lastSync = null;

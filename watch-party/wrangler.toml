@@ -3,6 +3,12 @@ main = "worker.js"
 compatibility_date = "2026-12-01"
 workers_dev = true
 
+# 主站同源路由：wss://yingxia.cc.cd/watch-api/room/<CODE>/ws
+# （国内网络对 *.workers.dev 不稳定，页面默认走同源路径）
+routes = [
+  { pattern = "yingxia.cc.cd/watch-api/*", zone_name = "yingxia.cc.cd" }
+]
+
 [durable_objects]
 bindings = [
   { name = "ROOMS", class_name = "Room" }
