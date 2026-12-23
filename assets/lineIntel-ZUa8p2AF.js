@@ -53,9 +53,10 @@ for(const line of lines){
 if(best){
   const label=best.w>0?S(best.w,best.h):null;
   const specs=parseSpecs(best.line+" "+n);
-  const mbps=best.bw>0?`${(best.bw/1e6).toFixed(1)}M`:"";
+  const validBw=best.bw>=100000?best.bw:0;
+  const mbps=validBw>0?`${(validBw/1e6).toFixed(1)}M`:"";
   if(label||specs.length||mbps){
-    return{label:label||(best.bw>=12e6?"4K":best.bw>=45e5?"1080P":best.bw>=2e6?"720P":"高清"),specs,mbps,single:!1}}}
+    return{label:label||(validBw>=12e6?"4K":validBw>=45e5?"1080P":validBw>=2e6?"720P":"高清"),specs,mbps,single:!1}}}
 const a=/(?:^|[^0-9])(2160|1440|1080|720|540|480)[pP](?:[^0-9a-z]|$)/g;
 let o=0,i;
 const r=`${n}\n${e.slice(0,4096)}`;
@@ -188,13 +189,16 @@ i?(c.ok=Math.min(99,c.ok+1),c.lastOkAt=l,a!=null&&Number.isFinite(a)&&a>=0&&(c.l
 function Y(e,n=0){
 const t=`${e.name} ${P(e.name,n)}`,s=e.episodes[0]?.url??"",meta=s?getStreamMeta(s):null,i=meta?.label&&meta.label!=="单线流"?M(meta.label)||M(`${t} ${s}`):M(`${t} ${s}`);
 if(i){
-  let a=i.rank>=6?72:i.rank>=5?62:i.rank>=4?52:i.rank>=2?14:6;
+  let a=i.rank>=6?90:i.rank>=5?76:i.rank>=4?62:i.rank>=2?10:2;
   const mb=meta?.mbps?parseFloat(meta.mbps):0;
-  if(mb>0&&mb<1.0)a=Math.max(4,a-18);
+  if(mb>=3.0)a+=20;
+  else if(mb>=1.9)a+=10;
+  else if(mb>0&&mb<1.3)a=Math.max(4,a-24);
+  if(/原画直连|官方Z|官方S|官方B|官方R/.test(t)&&!/海外-官方C|cloudflare/i.test(t))a+=22;
   return{label:i.label,score:a}}
-if(/^kanju:\/\//i.test(s))return{label:"高清",score:28};
-return/\.mp4(\?|#|$)/.test(s.toLowerCase())?{label:"待探测",score:22}:/m3u8/.test(`${t} ${s}`.toLowerCase())?{label:"待探测",score:12}:{label:"待探测",score:8}}
-const O=/(官方|4K海外|魔都|爱奇艺|非凡|茅台)/;
+if(/^kanju:\/\//i.test(s))return{label:"高清",score:32};
+return/\.mp4(\?|#|$)/.test(s.toLowerCase())?{label:"待探测",score:24}:/m3u8/.test(`${t} ${s}`.toLowerCase())?{label:"待探测",score:14}:{label:"待探测",score:8}}
+const O=/(官方|4K海外|360|索尼|魔都|最大|牛牛|爱坤)/;
 function z(e,n,t,s,i){
 const a=Y(e,n),o=P(e.name,n);
 let r=a.score;

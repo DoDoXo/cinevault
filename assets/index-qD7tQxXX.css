@@ -38,3 +38,76 @@ html[data-perf=mobile] .grid>.vod-card,html[data-platform=ios] .grid>.vod-card,h
 html[data-perf=mobile] .row-scroll,html[data-perf=mobile] .page,html[data-platform=ios] .row-scroll{-webkit-overflow-scrolling:touch}
 html[data-platform=ios] .dock__inner{-webkit-backdrop-filter:blur(12px)!important;backdrop-filter:blur(12px)!important;transform:translate3d(0,0,0)}
 html[data-perf=mobile] .sheet,html[data-perf=mobile] .modal,html[data-perf=mobile] .btn,html[data-perf=mobile] .chip,html[data-perf=mobile] .player .top .icon-btn,html[data-perf=mobile] .player .pbtn{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+
+/* === CineVault v1.6.0 Adaptive Aspect-Ratio + Netflix/Apple TV UI Layer === */
+:root{--ease-apple:cubic-bezier(.22,1,.36,1)}
+html[data-perf=mobile] .page,html[data-platform=ios] .page,html[data-platform=android] .page{animation:cvPageIn .24s var(--ease-apple) both}
+@keyframes cvPageIn{from{opacity:.82;transform:translate3d(0,8px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+.vod-card .poster{box-shadow:0 14px 32px #0000005c,inset 0 1px #ffffff26;transition:transform .28s var(--ease-apple),box-shadow .28s var(--ease-apple)}
+.vod-card:active .poster{transform:scale(.96)}
+@media (hover:hover){.vod-card:hover .poster{transform:translate3d(0,-5px,0) scale(1.03);box-shadow:0 24px 48px #00000080,inset 0 1px #ffffff47}}
+.hero__frame{min-height:clamp(310px,52dvh,430px);border-radius:clamp(20px,3vw,28px)}
+.continue-card{transition:transform .26s var(--ease-apple),border-color .22s ease}
+.continue-card:active{transform:scale(.97)}
+@media (hover:hover){.continue-card:hover{transform:translate3d(0,-3px,0);border-color:#ffffff36}}
+
+/* Rail Navigation Mode (phone-landscape / tablet / desktop) */
+.dock.dock--rail{left:calc(10px + var(--safe-left));top:calc(12px + var(--safe-top));bottom:calc(12px + var(--safe-bottom));right:auto;width:66px;transform:none;display:flex;flex-direction:column;gap:10px;pointer-events:auto;padding:12px 7px;border-radius:26px;border:1px solid #ffffff24;background:linear-gradient(165deg,rgba(30,38,58,calc(.52 + var(--glass-tint-alpha,.5) * .4)),rgba(10,14,24,calc(.68 + var(--glass-tint-alpha,.5) * .3)));-webkit-backdrop-filter:blur(26px) saturate(170%);backdrop-filter:blur(26px) saturate(170%);box-shadow:inset 0 1px #ffffff33,0 24px 60px #00000075}
+.dock.dock--rail .dock__brand{display:flex;align-items:center;justify-content:center;gap:9px;padding:6px 4px 10px;border-bottom:1px solid #ffffff16}
+.dock.dock--rail .dock__mark{width:34px;height:34px;border-radius:12px;display:grid;place-items:center;color:#fff;flex-shrink:0;background:radial-gradient(120% 120% at 20% 10%,#ffffff80,transparent 36%),linear-gradient(140deg,rgba(var(--accent-rgb),.95),rgba(var(--accent-rgb),.55));box-shadow:0 8px 20px rgba(var(--accent-rgb),.36)}
+.dock.dock--rail .dock__bname{display:none;font-size:15px;font-weight:750;letter-spacing:-.02em;color:#fff;white-space:nowrap}
+.dock.dock--rail .dock__inner{display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:0;background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;border-radius:0;flex:1}
+.dock.dock--rail .dock__lens{top:0;left:0;right:0;bottom:auto;width:100%;height:46px;border-radius:16px;transition:transform .24s var(--ease-apple)}
+.dock.dock--rail .dock-item{height:46px;flex-direction:column;gap:2px;border-radius:16px}
+.dock.dock--rail .dock-label{font-size:9.5px}
+
+/* Non-portrait base shifts app away from rail & removes bottom dock space */
+html:is([data-layout="phone-landscape"],[data-layout="tablet"],[data-layout="desktop"]) .app:not(.no-tab){padding-left:calc(82px + var(--safe-left))}
+html:is([data-layout="phone-landscape"],[data-layout="tablet"],[data-layout="desktop"]) .app:not(.no-tab) .page{padding-bottom:calc(32px + var(--safe-bottom))}
+
+/* Phone Landscape: sleek horizontal Apple TV / Netflix compact adaptation */
+html[data-layout="phone-landscape"] .dock.dock--rail{width:58px;padding:8px 5px;border-radius:22px}
+html[data-layout="phone-landscape"] .dock.dock--rail .dock__brand{padding:2px 2px 6px}
+html[data-layout="phone-landscape"] .dock.dock--rail .dock__mark{width:28px;height:28px;border-radius:9px}
+html[data-layout="phone-landscape"] .dock.dock--rail .dock__inner{gap:4px}
+html[data-layout="phone-landscape"] .dock.dock--rail .dock__lens,html[data-layout="phone-landscape"] .dock.dock--rail .dock-item{height:40px;border-radius:13px}
+html[data-layout="phone-landscape"] .app:not(.no-tab){padding-left:calc(72px + var(--safe-left))}
+html[data-layout="phone-landscape"] .page{padding-top:calc(12px + var(--safe-top));padding-left:16px;padding-right:calc(16px + var(--safe-right))}
+html[data-layout="phone-landscape"] .hero{margin-bottom:14px}
+html[data-layout="phone-landscape"] .hero__frame{min-height:clamp(205px,64dvh,285px);border-radius:22px}
+html[data-layout="phone-landscape"] .hero-copy{max-width:76%;padding:18px 24px 16px}
+html[data-layout="phone-landscape"] .hero-title{font-size:clamp(22px,3.4vw,32px);margin-bottom:6px}
+html[data-layout="phone-landscape"] .hero-desc{-webkit-line-clamp:1;margin-bottom:10px;font-size:12px}
+html[data-layout="phone-landscape"] .hero-dots{margin-top:10px}
+html[data-layout="phone-landscape"] .grid-3{grid-template-columns:repeat(5,minmax(0,1fr));gap:14px 12px}
+html[data-layout="phone-landscape"] .grid-4{grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+html[data-layout="phone-landscape"] .detail-hero{grid-template-columns:112px minmax(0,1fr);gap:18px}
+html[data-layout="phone-landscape"] .detail-grid{grid-template-columns:minmax(0,1fr) 256px;align-items:start}
+html[data-layout="phone-landscape"] .line-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+html[data-layout="phone-landscape"] .ep-grid.wide{grid-template-columns:repeat(4,minmax(0,1fr))}
+
+/* Tablet / Foldable Widescreen */
+html[data-layout="tablet"] .page{max-width:1320px;padding:calc(20px + var(--safe-top)) calc(26px + var(--safe-right)) calc(34px + var(--safe-bottom)) 26px}
+html[data-layout="tablet"] .hero__frame{min-height:clamp(330px,52dvh,470px);border-radius:28px}
+html[data-layout="tablet"] .hero-copy{max-width:74%;padding:34px 38px 28px 46px}
+html[data-layout="tablet"] .grid-3,html[data-layout="tablet"] .grid-4{grid-template-columns:repeat(auto-fill,minmax(144px,1fr));gap:18px 14px}
+html[data-layout="tablet"] .detail-stage{margin:0;padding:0}
+html[data-layout="tablet"] .detail-hero{grid-template-columns:160px minmax(0,1fr);gap:24px;margin-top:14px}
+html[data-layout="tablet"] .detail-grid{grid-template-columns:minmax(0,1fr) 300px;align-items:start}
+
+/* Desktop / Apple TV Widescreen Cinema Mode */
+html[data-layout="desktop"] .dock.dock--rail{width:176px;padding:14px 10px;border-radius:28px}
+html[data-layout="desktop"] .dock.dock--rail .dock__brand{justify-content:flex-start;padding:6px 8px 12px}
+html[data-layout="desktop"] .dock.dock--rail .dock__bname{display:inline-block}
+html[data-layout="desktop"] .dock.dock--rail .dock-item{flex-direction:row;justify-content:flex-start;padding:0 14px;gap:12px;height:46px}
+html[data-layout="desktop"] .dock.dock--rail .dock-label{font-size:13.5px;font-weight:650}
+html[data-layout="desktop"] .app:not(.no-tab){padding-left:calc(194px + var(--safe-left))}
+html[data-layout="desktop"] .page{max-width:1480px;padding:calc(24px + var(--safe-top)) calc(36px + var(--safe-right)) calc(42px + var(--safe-bottom)) 28px}
+html[data-layout="desktop"] .hero__frame{min-height:clamp(400px,56dvh,540px);border-radius:30px;box-shadow:0 30px 76px #00000080,inset 0 1px #ffffff2b}
+html[data-layout="desktop"] .hero-shade{background:linear-gradient(#04070e10,#04070e30 35%,#04070eeb 85%,#05070d),linear-gradient(90deg,#04070ee0 0%,#04070e90 42%,transparent 78%)}
+html[data-layout="desktop"] .hero-copy{max-width:68%;padding:48px 54px 36px 56px}
+html[data-layout="desktop"] .grid-3,html[data-layout="desktop"] .grid-4{grid-template-columns:repeat(auto-fill,minmax(156px,1fr));gap:22px 16px}
+html[data-layout="desktop"] .detail-stage{margin:0;padding:0}
+html[data-layout="desktop"] .detail-hero{grid-template-columns:188px minmax(0,1fr);gap:28px;margin-top:16px}
+html[data-layout="desktop"] .detail-grid{grid-template-columns:minmax(0,1fr) 340px;align-items:start}
+@media (max-width:350px){html[data-layout="phone"] .grid-3,html[data-layout="phone"] .grid-4{grid-template-columns:repeat(2,minmax(0,1fr))}}

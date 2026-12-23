@@ -353,23 +353,32 @@ function ticketOfOption(o) {
 }
 
 function lineRank(o) {
-  const txt = `${o.provider_id || ""} ${o.label || ""} ${o.name || ""}`;
+  const pid = String(o.provider_id || "");
+  const lbl = String(o.label || o.name || "");
+  const txt = `${pid} ${lbl}`;
   let s = 0;
-  if (/4k|2160/i.test(txt)) s += 800;
-  if (/cloudflare/i.test(txt)) s += 380;
-  if (/官方|bytevod|bytedance/i.test(txt)) s += 260;
-  if (/1080/i.test(txt)) s += 160;
+  // 4K highest priority
+  if (/4k|2160/i.test(txt)) s += 1400;
+  // Uncompressed high-bitrate official MP4 streams (官方Z / 官方S / 官方B / ixigua / bytevod-lv2)
+  // Rank above bytevod-cloudflare 1080P HLS (~1.15-1.8 Mbps re-encoded)
+  const isCf = /cloudflare|海外-官方c/i.test(txt);
+  const isOfficial = /官方|bytevod|bytedance|ixigua|lv2|volc/i.test(txt);
+  if (isOfficial && !isCf) s += 920;
+  else if (isCf) s += 380;
+  if (/1080/i.test(txt)) s += 200;
   if (ticketOfOption(o)) s += 60;
-  if (/hongniu|ffzy|lzi|ikun|jszy|bfzy|guangsu|subo|jisu|huohu|wujin|suoni|xigua|yyzy/i.test(txt)) s -= 120;
+  // Penalize low-bitrate / cropped 608p third-party MacCMS fallbacks
+  if (/hongniu|ffzy|lzi|ikun|jszy|bfzy|guangsu|subo|jisu|huohu|wujin|suoni|xigua|yyzy|1080zyk|ruyi|ukzy|dytt/i.test(txt)) s -= 240;
   return s;
 }
 
 function formatLineName(o, idx) {
   const rawLabel = String(o.label || o.provider_id || `线路${idx + 1}`).trim();
+  const pid = String(o.provider_id || "");
   if (/4k/i.test(rawLabel)) return rawLabel;
-  if (/1080/i.test(rawLabel)) return rawLabel;
-  if (/bytevod-cloudflare/i.test(o.provider_id || "") || /海外-官方/i.test(rawLabel)) return `${rawLabel} · 1080P`;
-  if (/官方|bytevod/i.test(rawLabel + (o.provider_id || ""))) return `${rawLabel} · 1080P`;
+  if (/1080/i.test(rawLabel)) return /cloudflare|海外-官方c/i.test(rawLabel + pid) ? rawLabel : `${rawLabel} · 原画直连`;
+  if (/bytevod-cloudflare/i.test(pid) || /海外-官方/i.test(rawLabel)) return `${rawLabel} · 1080P`;
+  if (/官方|bytevod|ixigua/i.test(rawLabel + pid)) return `${rawLabel} · 1080P 原画`;
   return rawLabel;
 }
 
