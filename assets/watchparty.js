@@ -43,6 +43,14 @@
     audioEl: null,
     audioUnlockBound: false,
     actx: null,
+    remoteStream: null, // 对方语音流
+    audioSrc: null, // WebAudio：远端流音源节点
+    gainNode: null, // WebAudio：对方通话音量（0~2 倍）
+    usingWebAudio: false, // 对方语音是否正走 WebAudio（可调音量）
+    voiceVol: 1, // 对方通话音量倍率（持久化）
+    voiceTimer: null, // 语音看门狗（防视频开播/切后台后单边无声）
+    lastConnOkAt: 0,
+    lastRenegoAt: 0,
     pendingIce: [],
     lastSync: null,
     applyTimer: null,
@@ -103,6 +111,10 @@
   .wp-btn.wp-ghost{background:rgba(255,255,255,.06);color:#c8cedb}
   .wp-btn[disabled]{opacity:.45;pointer-events:none}
   .wp-row{display:flex;gap:8px;align-items:center}
+  .wp-volrow{gap:8px}
+  .wp-vollab{flex:none;font-size:12px;color:#9aa3b3;white-space:nowrap}
+  .wp-volval{flex:none;width:40px;text-align:right;font-size:12px;color:#cfd4de;font-variant-numeric:tabular-nums}
+  .wp-range{flex:1;min-width:0;height:24px;margin:0;accent-color:#f4f6fb;background:transparent}
   .wp-input{flex:1;min-width:0;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:#fff;
     padding:10px 12px;font:14px/1.2 inherit;outline:none}
   .wp-input.wp-code{text-transform:uppercase;letter-spacing:.22em;font-weight:700;text-align:center}
@@ -328,7 +340,31 @@
     ui.micBtn = micBtn;
     ui.voiceEndBtn = voiceEndBtn;
 
-    const voiceHint = el('div', 'wp-hint', '语音是点对点直连；第一次开启需要允许麦克风权限，两边都点「开启语音」即可通话。');
+    // 对方通话音量（0~200%，iOS 上音量为只读，靠 WebAudio 增益调节）
+    const volRow = el('div', 'wp-row wp-volrow');
+    volRow.appendChild(el('span', 'wp-vollab', '🔊 对方音量'));
+    const vol = document.createElement('input');
+    vol.type = 'range';
+    vol.min = '0';
+    vol.max = '200';
+    vol.step = '5';
+    vol.className = 'wp-range';
+    vol.setAttribute('aria-label', '对方通话音量');
+    vol.value = String(Math.round(S.voiceVol * 100));
+    const volVal = el('span', 'wp-volval', Math.round(S.voiceVol * 100) + '%');
+    vol.addEventListener('input', () => {
+      const v = Math.max(0, Math.min(2, Number(vol.value) / 100 || 0));
+      S.voiceVol = v;
+      saveVoiceVol(v);
+      applyVoiceVol();
+    });
+    volRow.appendChild(vol);
+    volRow.appendChild(volVal);
+    body.appendChild(volRow);
+    ui.vol = vol;
+    ui.volVal = volVal;
+
+    const voiceHint = el('div', 'wp-hint', '语音是点对点直连；第一次开启需要允许麦克风权限，两边都点「开启语音」即可通话。若外放有明显回音，建议戴耳机（或把手机外放音量调小一点）。');
     body.appendChild(voiceHint);
 
     // 聊天
@@ -578,7 +614,11 @@
         void handleIce(msg.candidate);
         break;
       case 'rtc-need-offer':
-        if (S.role === 'host') void hostNegotiate();
+        if (S.role === 'host') void hostNegotiate(true);
+        break;
+      case 'rtc-bye':
+        // 对方主动挂断了语音：本端也收起，避免看门狗又把连接拉回来
+        if (S.micOn || S.pc) { endVoice(false); toast('对方已断开语音'); }
         break;
       default:
         break;
@@ -806,6 +846,26 @@
   }
 
   /* ---------------- 语音（WebRTC 点对点） ---------------- */
+  const VOICE_VOL_KEY = 'cv.wp.voiceVol';
+  function loadVoiceVol() {
+    try {
+      const v = parseFloat(localStorage.getItem(VOICE_VOL_KEY));
+      if (isFinite(v) && v >= 0 && v <= 2) return v;
+    } catch (_) {}
+    return 1;
+  }
+  function saveVoiceVol(v) {
+    try { localStorage.setItem(VOICE_VOL_KEY, String(v)); } catch (_) {}
+  }
+  function applyVoiceVol() {
+    if (S.gainNode) { try { S.gainNode.gain.value = S.voiceVol; } catch (_) {} }
+    if (!S.usingWebAudio && S.audioEl) { try { S.audioEl.volume = Math.max(0, Math.min(1, S.voiceVol)); } catch (_) {} }
+    if (ui.volVal) ui.volVal.textContent = Math.round(S.voiceVol * 100) + '%';
+    if (ui.vol) {
+      const want = String(Math.round(S.voiceVol * 100));
+      if (ui.vol.value !== want) ui.vol.value = want;
+    }
+  }
   function ensureAudioEl() {
     if (S.audioEl) return S.audioEl;
     const a = document.createElement('audio');
@@ -818,15 +878,37 @@
     S.audioEl = a;
     return a;
   }
-  function unlockAudioSession() {
-    // 在用户点击手势里先解锁音频会话（iOS PWA 要求），保证远端语音能自动播放
+  function ensureActx() {
     try {
       const AC = window.AudioContext || window.webkitAudioContext;
-      if (AC) {
-        if (!S.actx) S.actx = new AC();
-        if (S.actx.state === 'suspended' && S.actx.resume) S.actx.resume().catch(() => {});
+      if (!AC) return null;
+      if (!S.actx) {
+        try { S.actx = new AC({ latencyHint: 'interactive' }); } catch (_) { S.actx = new AC(); }
       }
+      if (S.actx.state === 'suspended' && S.actx.resume) S.actx.resume().catch(() => {});
+      return S.actx;
+    } catch (_) {
+      return null;
+    }
+  }
+  function tryPlayEl() {
+    const a = S.audioEl;
+    if (!a || !a.srcObject) return;
+    if (!a.paused) return;
+    try {
+      const p = a.play();
+      if (p && p.catch) p.catch(() => {});
     } catch (_) {}
+  }
+  function resumeVoiceAudio() {
+    try {
+      if (S.actx && S.actx.state === 'suspended') S.actx.resume().catch(() => {});
+    } catch (_) {}
+    tryPlayEl();
+  }
+  function unlockAudioSession() {
+    // 在用户点击手势里先解锁音频会话（iOS PWA 要求），保证远端语音能自动播放
+    ensureActx();
     try {
       const a = ensureAudioEl();
       if (a.paused) {
@@ -834,6 +916,90 @@
         if (p && p.catch) p.catch(() => {});
       }
     } catch (_) {}
+  }
+  function stopRemoteAudio() {
+    try { if (S.audioSrc) S.audioSrc.disconnect(); } catch (_) {}
+    try { if (S.gainNode) S.gainNode.disconnect(); } catch (_) {}
+    S.audioSrc = null;
+    S.gainNode = null;
+    if (S.audioEl) { try { S.audioEl.srcObject = null; } catch (_) {} }
+    S.usingWebAudio = false;
+    S.remoteStream = null;
+  }
+  function attachRemoteAudio(stream) {
+    if (!stream) return;
+    // 先拆掉旧的输出，保证同一路声音只播一遍（播放两遍听起来就像回音/重影）
+    try { if (S.audioSrc) S.audioSrc.disconnect(); } catch (_) {}
+    try { if (S.gainNode) S.gainNode.disconnect(); } catch (_) {}
+    S.audioSrc = null;
+    S.gainNode = null;
+    if (S.audioEl) { try { S.audioEl.srcObject = null; } catch (_) {} }
+    S.remoteStream = stream;
+    S.usingWebAudio = false;
+    // 首选 WebAudio：iOS 上 <audio>.volume 只读；而且视频开播后 <audio> 的音频会话容易被系统掐掉（单边无声）。
+    // 走 AudioContext 后能用 GainNode 调「对方音量」，视频/切后台抢走音频会话时也更容易自愈。
+    try {
+      const ctx = S.actx || ensureActx();
+      if (ctx) {
+        const src = ctx.createMediaStreamSource(stream);
+        const gain = ctx.createGain();
+        gain.gain.value = S.voiceVol;
+        src.connect(gain);
+        gain.connect(ctx.destination);
+        S.audioSrc = src;
+        S.gainNode = gain;
+        S.usingWebAudio = true;
+        if (ctx.state === 'suspended' && ctx.resume) ctx.resume().catch(() => {});
+        armVoiceWatchdog();
+        return;
+      }
+    } catch (e) {
+      console.warn('[wp] webaudio remote', e);
+    }
+    // 回退：没有 AudioContext 的环境用 <audio> 播
+    const a = ensureAudioEl();
+    a.srcObject = stream;
+    try { a.volume = Math.max(0, Math.min(1, S.voiceVol)); } catch (_) {}
+    tryPlayEl();
+    armVoiceWatchdog();
+  }
+  function armVoiceWatchdog() {
+    if (S.voiceTimer) return;
+    S.voiceTimer = setInterval(voiceTick, 700);
+  }
+  function stopVoiceWatchdog() {
+    if (S.voiceTimer) { clearInterval(S.voiceTimer); S.voiceTimer = null; }
+  }
+  function voiceTick() {
+    const pc = S.pc;
+    if (!pc) { stopVoiceWatchdog(); return; }
+    // 1) 远端音轨体检：没挂上或流断了就重新挂
+    let rTrack = null;
+    try {
+      const rs = pc.getReceivers ? pc.getReceivers() : [];
+      rTrack = rs.map((r) => r.track).find((t) => t && t.kind === 'audio' && t.readyState === 'live') || null;
+    } catch (_) {}
+    if (rTrack) {
+      const alive = S.remoteStream && S.remoteStream.getAudioTracks().some((t) => t.readyState === 'live');
+      const routed = S.usingWebAudio || (S.audioEl && S.audioEl.srcObject);
+      if (!alive || !routed) attachRemoteAudio(new MediaStream([rTrack]));
+    }
+    // 2) 输出通道体检：被系统挂起就拉回来
+    if (S.usingWebAudio && S.actx) {
+      if (S.actx.state === 'suspended' && S.actx.resume) S.actx.resume().catch(() => {});
+    } else if (S.audioEl && S.audioEl.srcObject) {
+      tryPlayEl();
+    }
+    // 3) 连接断了自动重协商（ICE restart），不用手动关掉再重开语音
+    const st = pc.connectionState || pc.iceConnectionState || '';
+    if (st === 'connected') S.lastConnOkAt = Date.now();
+    if ((st === 'failed' || st === 'disconnected') && S.micOn) {
+      if (Date.now() - S.lastConnOkAt > 3500 && Date.now() - S.lastRenegoAt > 6000) {
+        S.lastRenegoAt = Date.now();
+        if (S.role === 'host') void hostNegotiate(true);
+        else wsSend({ type: 'rtc-need-offer' });
+      }
+    }
   }
   function ensurePC() {
     if (S.pc) return S.pc;
@@ -848,24 +1014,34 @@
     };
     pc.onconnectionstatechange = () => {
       if (!S.pc) return;
+      if (pc.connectionState === 'connected') {
+        S.lastConnOkAt = Date.now();
+        try {
+          const rs = pc.getReceivers ? pc.getReceivers() : [];
+          const t = rs.map((r) => r.track).find((x) => x && x.kind === 'audio');
+          if (t && !S.remoteStream) attachRemoteAudio(new MediaStream([t]));
+        } catch (_) {}
+      }
+      updateMicUi();
+    };
+    pc.oniceconnectionstatechange = () => {
+      if (!S.pc) return;
+      if (pc.iceConnectionState === 'connected' || pc.iceConnectionState === 'completed') {
+        S.lastConnOkAt = Date.now();
+        if (!S.remoteStream) {
+          try {
+            const rs = pc.getReceivers ? pc.getReceivers() : [];
+            const t = rs.map((r) => r.track).find((x) => x && x.kind === 'audio');
+            if (t) attachRemoteAudio(new MediaStream([t]));
+          } catch (_) {}
+        }
+      }
       updateMicUi();
     };
     pc.ontrack = (e) => {
       try { if (e.receiver) { e.receiver.playoutDelayHint = 0; e.receiver.jitterBufferTarget = 0; } } catch (_) {}
-      const a = ensureAudioEl();
-      a.srcObject = e.streams[0] || new MediaStream([e.track]);
-      const tryPlay = () => {
-        const p = a.play();
-        if (p && p.catch) p.catch(() => {});
-      };
-      tryPlay();
-      if (!S.audioUnlockBound) {
-        S.audioUnlockBound = true;
-        const onTap = () => {
-          if (S.audioEl && S.audioEl.srcObject) tryPlay();
-        };
-        document.addEventListener('pointerdown', onTap, { capture: true, passive: true });
-      }
+      const stream = (e.streams && e.streams[0]) || new MediaStream([e.track]);
+      attachRemoteAudio(stream);
     };
     return pc;
   }
@@ -906,13 +1082,14 @@
       try { pc.addTrack(track, stream); } catch (_) {}
     }
   }
-  async function hostNegotiate() {
+  async function hostNegotiate(restart) {
     const pc = ensurePC();
     if (!pc || S.role !== 'host') return;
     try {
+      if (pc.signalingState && pc.signalingState !== 'stable') return; // 上一轮还没协商完，别叠 offer
       if (!pc.getTransceivers().length) pc.addTransceiver('audio', { direction: 'sendrecv' });
       if (S.localStream) await attachLocalTrack(pc, S.localStream);
-      const offer = await pc.createOffer();
+      const offer = await pc.createOffer(restart ? { iceRestart: true } : undefined);
       await pc.setLocalDescription(offer);
       wsSend({ type: 'rtc-offer', sdp: pc.localDescription });
     } catch (e) {
@@ -923,6 +1100,10 @@
     const pc = ensurePC();
     if (!pc) return;
     try {
+      // 重协商（ICE 重启）时可能还停在上一次 offer：先回滚到 stable，否则 setRemoteDescription 会失败
+      if (pc.signalingState === 'have-local-offer') {
+        try { await pc.setLocalDescription({ type: 'rollback' }); } catch (_) {}
+      }
       await pc.setRemoteDescription(sdp);
       await flushIce();
       if (S.localStream) await attachLocalTrack(pc, S.localStream);
@@ -962,17 +1143,50 @@
     }
     unlockAudioSession();
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-      });
+      let stream = null;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+            channelCount: 1,
+            googEchoCancellation: true,
+            googAutoGainControl: true,
+            googNoiseSuppression: true,
+            googHighpassFilter: true,
+          },
+        });
+      } catch (e0) {
+        // 个别老 WebView 不认识扩展约束：退回基础约束再试一次
+        if (e0 && (e0.name === 'TypeError' || e0.name === 'OverconstrainedError' || e0.name === 'NotSupportedError')) {
+          stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+        } else {
+          throw e0;
+        }
+      }
       S.localStream = stream;
       S.micOn = true;
       S.muted = false;
       ensureAudioEl();
       const pc = ensurePC();
-      if (!pc) return;
+      if (!pc) {
+        try { stream.getTracks().forEach((t) => t.stop()); } catch (_) {}
+        S.localStream = null;
+        S.micOn = false;
+        return;
+      }
+      // 尽量再向系统重申一次回声消除
+      try {
+        const tr = stream.getAudioTracks()[0];
+        if (tr && tr.applyConstraints) {
+          const p = tr.applyConstraints({ echoCancellation: true, noiseSuppression: true, autoGainControl: true });
+          if (p && p.catch) p.catch(() => {});
+        }
+      } catch (_) {}
       await attachLocalTrack(pc, stream);
       updateMicUi();
+      armVoiceWatchdog();
       toast('麦克风已开启');
       if (S.role === 'host') await hostNegotiate();
       else wsSend({ type: 'rtc-need-offer' });
@@ -984,36 +1198,50 @@
   function updateMicUi() {
     if (!ui.micBtn) return;
     const pc = S.pc;
-    const state = pc ? pc.connectionState || pc.iceConnectionState : '';
+    const state = pc ? (pc.connectionState || pc.iceConnectionState) : '';
     let label = '🎙 开启语音';
-    if (S.micOn) label = S.muted ? '🔇 已静音（点此取消）' : (state === 'connected' ? '🎙 语音已连接 · 点此静音' : '🎙 静音');
+    if (S.micOn) {
+      if (S.muted) label = '🔇 已静音（点此取消）';
+      else if (state === 'connected' || state === 'completed') label = '🎙 语音已连接 · 点此静音';
+      else label = '🎙 正在连接…（点此静音）';
+    }
     ui.micBtn.textContent = label;
     ui.micBtn.classList.toggle('wp-primary', !S.micOn);
     if (ui.voiceEndBtn) ui.voiceEndBtn.style.display = S.micOn || pc ? '' : 'none';
   }
   function endVoice(showToast) {
+    stopVoiceWatchdog();
     if (S.pc) {
-      try { S.pc.onicecandidate = null; S.pc.ontrack = null; S.pc.close(); } catch (_) {}
+      try {
+        S.pc.onicecandidate = null;
+        S.pc.ontrack = null;
+        S.pc.onconnectionstatechange = null;
+        S.pc.oniceconnectionstatechange = null;
+        S.pc.close();
+      } catch (_) {}
       S.pc = null;
     }
     if (S.localStream) {
       try { S.localStream.getTracks().forEach((t) => t.stop()); } catch (_) {}
       S.localStream = null;
     }
-    if (S.audioEl) {
-      try { S.audioEl.srcObject = null; } catch (_) {}
-    }
+    stopRemoteAudio();
     S.pendingIce = [];
+    S.lastConnOkAt = 0;
     const had = S.micOn;
     S.micOn = false;
     S.muted = false;
     updateMicUi();
-    if (showToast && had) toast('语音已断开');
+    if (showToast && had) {
+      wsSend({ type: 'rtc-bye' });
+      toast('语音已断开');
+    }
   }
 
   /* ---------------- 启动 ---------------- */
   function init() {
     if (document.getElementById('wp-fab')) return;
+    S.voiceVol = loadVoiceVol();
     buildUI();
     hookSync();
     try {
@@ -1029,7 +1257,18 @@
       renderLobby();
     }
     // 供其他模块（如播放器菜单）唤起放映厅
-    window.__wp = { open: () => togglePanel(true), close: () => togglePanel(false), code: () => S.code };
+    window.__wp = { open: () => togglePanel(true), close: () => togglePanel(false), code: () => S.code, _debug: () => S };
+    // 任何点击 / 切回前台 / 视频开播：顺手把被系统挂起的对方语音拉回来（视频抢音频会话后的自愈）
+    document.addEventListener('pointerdown', () => { resumeVoiceAudio(); }, { capture: true, passive: true });
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) { resumeVoiceAudio(); try { voiceTick(); } catch (_) {} }
+    });
+    document.addEventListener('play', (e) => {
+      if (e.target && e.target.tagName === 'VIDEO' && (S.micOn || S.pc)) {
+        setTimeout(() => { resumeVoiceAudio(); try { voiceTick(); } catch (_) {} }, 120);
+      }
+    }, true);
+    window.addEventListener('focus', () => { resumeVoiceAudio(); });
     // 页面离开时断开
     window.addEventListener('pagehide', () => {
       try { if (S.ws) S.ws.close(); } catch (_) {}

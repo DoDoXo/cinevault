@@ -1,6 +1,6 @@
 /* 幕境 LUMIÈRE PWA Service Worker：外壳支持云端热更新与离线兜底，采集接口与同源代理走网络 */
-const CACHE = 'lumiere-shell-v50'
-const SHELL = ['./', './index.html', './offline.html', './manifest.webmanifest', './assets/kanju-C7v9K2mP.js', './assets/watchparty.js', './assets/adfilter.js', './assets/resilience.js', './icons/icon-192.png?v=2', './icons/icon-512.png?v=2', './icons/apple-touch-icon.png?v=2']
+const CACHE = 'lumiere-shell-v51'
+const SHELL = ['./', './index.html', './offline.html', './manifest.webmanifest', './assets/kanju-C7v9K2mP.js', './assets/watchparty.js', './assets/adfilter.js', './assets/resilience.js', './assets/imgopt.js', './icons/icon-192.png?v=2', './icons/icon-512.png?v=2', './icons/apple-touch-icon.png?v=2']
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()))
@@ -10,10 +10,64 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== IMG_CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   )
 })
+
+/* ---------------- 图片缓存（海报/封面秒开） ----------------
+ * 图源大多是跨站直链（snzypic / niuniuzy / 百度图床…），以前是「永远走网络」。
+ * 这里按天分桶缓存：同一天内回访、翻页、返回首页直接命中，不再重复下载和建连；
+ * 第二天自动换新桶，顺带把失效/坏图清掉。缓存只增不阻塞渲染：命中就返回，没命中就网络拿完再顺手存一份。 */
+const IMG_CACHE = 'lumiere-img-v1-' + new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10)
+const IMG_MAX = 220
+let imgPruned = false
+
+function isImageReq(req, url) {
+  if (req.destination === 'image') return true
+  // 预取走 fetch()（destination 为空）：按 URL 判断是不是图片（含百度图床 gimg?fmt=webp&src=...jpg 这种查询串里带后缀的）
+  return /\.(?:jpe?g|png|webp|avif|gif)(?:[^a-z0-9]|$)/i.test(url.pathname + url.search)
+}
+
+async function pruneOldImgCaches() {
+  if (imgPruned) return
+  imgPruned = true
+  try {
+    const keys = await caches.keys()
+    await Promise.all(keys.filter((k) => k.indexOf('lumiere-img-') === 0 && k !== IMG_CACHE).map((k) => caches.delete(k)))
+  } catch (_) {}
+}
+
+async function trimImgCache(cache) {
+  try {
+    const keys = await cache.keys()
+    if (keys.length > IMG_MAX) {
+      const extra = keys.length - IMG_MAX
+      for (let i = 0; i < extra; i++) await cache.delete(keys[i])
+    }
+  } catch (_) {}
+}
+
+async function handleImage(event, url) {
+  const cache = await caches.open(IMG_CACHE)
+  void pruneOldImgCaches()
+  let hit = null
+  try { hit = await cache.match(url.href, { ignoreVary: true }) } catch (_) {}
+  if (hit) return hit
+  try {
+    let res
+    try { res = await fetch(event.request) } catch (_) { res = await fetch(url.href, { mode: 'no-cors', credentials: 'omit' }) }
+    if (res && (res.ok || res.type === 'opaque')) {
+      try {
+        const copy = res.clone()
+        cache.put(url.href, copy).then(() => trimImgCache(cache)).catch(() => {})
+      } catch (_) {}
+    }
+    return res
+  } catch (e) {
+    return Response.error()
+  }
+}
 
 function fetchWithTimeout(req, ms, cacheMode) {
   return new Promise((resolve, reject) => {
@@ -35,8 +89,13 @@ self.addEventListener('fetch', (event) => {
   const req = event.request
   if (req.method !== 'GET') return
   const url = new URL(req.url)
-  if (url.origin !== self.location.origin) return // 采集站 / 图片 / 视频走网络
   if (url.pathname.startsWith('/api/')) return // 同源 /api/proxy 实时穿透，严禁写入离线缓存
+  // 海报/封面图片（含跨站图源）：SW 缓存优先，回访 / 翻页 / 返回首页秒开
+  if (isImageReq(req, url)) {
+    event.respondWith(handleImage(event, url))
+    return
+  }
+  if (url.origin !== self.location.origin) return // 采集站 / 视频流走网络
 
   // 版本清单永远实时请求，不走离线缓存
   if (/\/version\.json$/i.test(url.pathname)) {

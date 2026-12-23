@@ -1,7 +1,7 @@
 {
-  "version": "2.4.1",
-  "nativeVersionCode": 225,
-  "notes": "1. 「一起看」升级：两边都能操作（播放 / 暂停 / 拖动进度 / 换集），画面双向实时对齐；语音与画面自动校准\n2. 修复 iOS 添加到主屏幕后，从播放页返回或切后台回来偶发黑屏\n3. 自动跳过片源内嵌的棋牌广告分段\n4. 播放页内常驻「一起看」入口，不再被全屏播放遮挡",
+  "version": "2.4.2",
+  "nativeVersionCode": 226,
+  "notes": "1. 修复「一起看」时对方切集/开始播放，本端黑屏看不了（根因：入口 bundle 被加载了两份 React，路由一跳转就崩）\n2. 一起看语音升级：对方通话音量滑块（0~200%）、改走 WebAudio 输出（看视频后不再听不到对方）、加强回声消除、断线自动重连、挂断互相同步\n3. 首页/分类海报加载提速：图源预连接 + 空闲预取 + 图片缓存（回访/翻页秒开）",
   "apkUrl": "https://github.com/DoDoXo/cinevault/releases/download/latest-apk/CineVault-latest.apk",
   "apkMirrorUrl": "https://yingxia.cc.cd/api/proxy?url=https%3A%2F%2Fgithub.com%2FDoDoXo%2Fcinevault%2Freleases%2Fdownload%2Flatest-apk%2FCineVault-latest.apk"
 }
