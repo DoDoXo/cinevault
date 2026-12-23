@@ -1,7 +1,7 @@
 {
-  "version": "2.3.2",
-  "nativeVersionCode": 222,
-  "notes": "1. 正式切换 Release 签名构建：现有 debug 签名安装包需卸载一次再安装，之后同签名可直接覆盖升级\n2. 页面版本标识、静态资源哈希与 Service Worker 缓存同步更新（v47）\n3. 延续 2.3.1 的版本统一、安全加固、原生播放器优化与版本化 Release 校验",
+  "version": "2.3.3",
+  "nativeVersionCode": 223,
+  "notes": "1. 首页/分类滚动与 iOS 导航栏颤动优化，高刷更稳更跟手\n2. 继续观看恢复 2:3 完整封面画幅，不再裁切\n3. 移除「短剧」分类与纯短剧源，保留含电影/剧集/综艺的混合源并过滤短剧内容\n4. 详情页后台并行测速所有线路与备选片源，自动选最快线路/片源并预热，点播放更快起播；播放卡顿自动切源\n5. 分类页缓存优先+后台刷新+首页空闲预热，点开即显示；Service Worker 缓存升级 v48",
   "apkUrl": "https://github.com/DoDoXo/cinevault/releases/download/latest-apk/CineVault-latest.apk",
   "apkMirrorUrl": "https://yingxia.cc.cd/api/proxy?url=https%3A%2F%2Fgithub.com%2FDoDoXo%2Fcinevault%2Freleases%2Fdownload%2Flatest-apk%2FCineVault-latest.apk"
 }

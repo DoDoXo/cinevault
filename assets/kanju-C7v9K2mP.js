@@ -21,8 +21,7 @@ const KIND_TO_TYPE = {
   drama: "连续剧",
   anime: "动漫",
   variety: "综艺",
-  documentary: "纪录片",
-  shortdrama: "短剧"
+  documentary: "纪录片"
 };
 
 const TYPE_TO_KIND = {
@@ -31,13 +30,11 @@ const TYPE_TO_KIND = {
   "3": "variety",
   "4": "anime",
   "5": "documentary",
-  "6": "shortdrama",
   "电影": "movie",
   "连续剧": "tv",
   "综艺": "variety",
   "动漫": "anime",
-  "纪录片": "documentary",
-  "短剧": "shortdrama"
+  "纪录片": "documentary"
 };
 
 const SHA_K = new Uint32Array([
@@ -354,7 +351,7 @@ async function ensureSession(force = false) {
 
 function mapCard(card, site) {
   const kind = String(card.content_kind || "").toLowerCase();
-  const typeName = KIND_TO_TYPE[kind] || (Array.isArray(card.genres) && card.genres[0]) || "影视";
+  const typeName = kind === "shortdrama" ? "" : KIND_TO_TYPE[kind] || (Array.isArray(card.genres) && card.genres[0]) || "影视";
   const has4k = Array.isArray(card.playback_groups) && card.playback_groups.some(g => /4k/i.test(String(g.label || g.id || "")));
   return {
     siteId: site.id,
@@ -380,13 +377,13 @@ export function kanjuCategories() {
     { id: "2", pid: "0", name: "连续剧" },
     { id: "3", pid: "0", name: "综艺" },
     { id: "4", pid: "0", name: "动漫" },
-    { id: "5", pid: "0", name: "纪录片" },
-    { id: "6", pid: "0", name: "短剧" }
+    { id: "5", pid: "0", name: "纪录片" }
   ];
 }
 
 export async function kanjuList(site, opts = {}) {
   if (!isKanjuAvailable()) return [];
+  if (opts.typeId && /^(6|短剧)$/.test(String(opts.typeId).trim())) return [];
   const params = new URLSearchParams();
   params.set("page", String(opts.page || 1));
   params.set("limit", String(opts.limit || 24));
@@ -398,7 +395,13 @@ export async function kanjuList(site, opts = {}) {
 
   const json = await kanjuRequest("GET", `/v1/browse/catalog?${params.toString()}`, undefined, opts.timeout || 5500);
   const cards = Array.isArray(json?.cards) ? json.cards : [];
-  return cards.map(c => mapCard(c, site)).filter(v => v.name && v.vodId);
+  const kept = cards.filter(c => {
+    const kind = String(c?.content_kind || "").toLowerCase();
+    const genres = Array.isArray(c?.genres) ? c.genres.join(" ") : "";
+    if (/shortdrama|短剧|爽剧|漫剧/i.test(kind + " " + genres)) return false;
+    return true;
+  });
+  return kept.map(c => mapCard(c, site)).filter(v => v.name && v.vodId && v.typeName !== "短剧");
 }
 
 function ticketOfOption(o) {

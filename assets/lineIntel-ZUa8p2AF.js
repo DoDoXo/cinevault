@@ -1,4 +1,5 @@
 import{r as w,L as K,y as P,o as U,n as F}from"./index-LbQbQm_Y.js";
+import{resolveKanjuUrl as __resolveKanjuUrl}from"./kanju-C7v9K2mP.js";
 const Q=[
 {re:/4k|2160p?|3840\s*[x×]\s*\d+|4096\s*[x×]\s*\d+|uhd/i,label:"4K",rank:6},
 {re:/2k|1440p?|2560\s*[x×]\s*\d+|qhd/i,label:"2K",rank:5},
@@ -168,12 +169,13 @@ const worker=async()=>{
       const detail=await fetchDetailFn(site,s.vodId,{maxAgeMs:6e5});
       if(dead||!detail||!detail.lines?.length)continue;
       const line=detail.lines[0],url=line?.episodes?.[0]?.url||"";
-      const meta=url?await probeStreamMeta(url,2600):null;
+      const sp=url?await probeLineSpeed(url,2600).catch(()=>null):null;
+      const meta=sp?.ok?{label:sp.label||"",specs:sp.specs||[],mbps:sp.mbps||""}:(url?await probeStreamMeta(url,2600):null);
       if(dead)return;
       const hint=M(`${s.remarks||""} ${line?.name||""}`);
       const label=meta?.label&&meta.label!=="单线流"?meta.label:(hint?.label||meta?.label||"");
       const specs=[...new Set([...(meta?.specs||[]),...(hint?.specs||[])])];
-      setMap(prev=>({...prev,[kId]:{label,specs,mbps:meta?.mbps||"",lines:detail.lines.length}}))}
+      setMap(prev=>({...prev,[kId]:{label,specs,mbps:meta?.mbps||"",lines:detail.lines.length,speedMs:sp?.ok?sp.ms:null,speedLineIdx:0,siteName:s.siteName||site.name||s.siteId,vodId:s.vodId}}))}
     catch{}}};
 Promise.all([worker(),worker()])},260);
 return()=>{dead=!0,window.clearTimeout(timer)}},[key]);
@@ -234,4 +236,57 @@ function se(e){
 if(!e||e.ok+e.fail===0)return"尚未播放";
 const n=e.ok+e.fail,t=Math.round(e.ok/n*100),s=e.lastMs>0?` · ${(e.lastMs/1e3).toFixed(1)}s`:"";
 return`成功 ${t}%${s}`}
-export{v as a,re as b,ee as c,Z as d,probeStreamMeta as e,useAltQualityProbe as f,getStreamMeta as m,ne as p,te as r,se as s,W as u};
+const __SPD_KEY="cv.lineSpeed.v1",__SPD_TTL=15*60*1e3,__SPD_MAX=260;
+let __spdMem=null;
+const __spdInflight=new Map();
+function __spdStore(){
+if(__spdMem)return __spdMem;
+try{const e=localStorage.getItem(__SPD_KEY),n=e?JSON.parse(e):{};__spdMem=n&&typeof n=="object"?n:{}}catch{__spdMem={}}
+return __spdMem}
+function __spdSave(){
+try{const e=Object.entries(__spdStore()).sort((n,t)=>(t[1].at||0)-(n[1].at||0));localStorage.setItem(__SPD_KEY,JSON.stringify(Object.fromEntries(e.slice(0,__SPD_MAX))))}catch{}}
+function getLineSpeed(e){
+const n=String(e||"").trim();if(!n)return null;
+const t=__spdStore()[n];if(!t)return null;
+const i=t.ok?__SPD_TTL:3*60*1e3;
+return Date.now()-(t.at||0)>i?null:t}
+function __spdPut(e,n){const t=__spdStore();t[e]={...n,at:Date.now()};__spdSave();return t[e]}
+function __withTimeout(e,n){
+return new Promise((t,i)=>{const a=setTimeout(()=>i(new Error("timeout")),n);Promise.resolve(e).then(r=>{clearTimeout(a),t(r)},r=>{clearTimeout(a),i(r)})})}
+async function __probeDirect(e,n){
+const t=performance.now();
+const run=async(mode)=>{
+const c=typeof AbortController<"u"?new AbortController():null,tm=setTimeout(()=>{try{c?.abort()}catch{}},n);
+try{
+const r=await fetch(e,{method:"GET",headers:{Range:"bytes=0-1023"},signal:c?.signal||void 0,cache:"no-store",mode,credentials:"omit",referrerPolicy:"no-referrer"});
+if(mode==="no-cors"||r.ok||r.status===206){try{await r.body?.cancel?.()}catch{}return Math.round(performance.now()-t)}
+throw new Error("HTTP "+r.status)}finally{clearTimeout(tm)}};
+try{return await run("cors")}catch(err){try{return await run("no-cors")}catch{throw err}}}
+function probeLineSpeed(e,n=2800){
+const t=String(e||"").trim();
+if(!t)return Promise.resolve({ok:!1,ms:99999,at:Date.now()});
+const c=getLineSpeed(t);if(c)return Promise.resolve(c);
+const a=__spdInflight.get(t);if(a)return a;
+const j=(async()=>{
+const s=performance.now();
+try{
+if(t.startsWith("kanju://")){
+const r=await __withTimeout(__resolveKanjuUrl(t),n+500),real=String(r?.url||"").trim();
+if(!real)return __spdPut(t,{ok:!1,ms:Math.round(performance.now()-s),err:"resolve-empty"});
+const isHls=!!r?.isHls||/\.m3u8(\?|#|$)/i.test(real)||/\/m3u8\//i.test(real);
+if(isHls){
+const txt=await K(real,{timeout:n}),meta=R(txt,real),ms=Math.round(performance.now()-s);
+if(meta)D(real,meta);
+return meta?__spdPut(t,{ok:!0,ms,url:real,isHls:!0,label:meta.label||"",specs:meta.specs||[],mbps:meta.mbps||""}):__spdPut(t,{ok:!1,ms,url:real,err:"manifest"})}
+return __spdPut(t,{ok:!0,ms:Math.round(performance.now()-s),url:real,isHls:!1,label:"直连"})}
+if(!/^https?:\/\//i.test(t))return __spdPut(t,{ok:!1,ms:99999,err:"unsupported"});
+if(/\.m3u8(\?|#|$)/i.test(t)||/\/m3u8\//i.test(t)){
+const txt=await K(t,{timeout:n}),meta=R(txt,t),ms=Math.round(performance.now()-s);
+if(meta)D(t,meta);
+return meta?__spdPut(t,{ok:!0,ms,url:t,isHls:!0,label:meta.label||"",specs:meta.specs||[],mbps:meta.mbps||""}):__spdPut(t,{ok:!1,ms,err:"manifest"})}
+const ms=await __probeDirect(t,n);
+return __spdPut(t,{ok:!0,ms:Math.min(99999,ms),url:t,isHls:!1,label:"直连"})}catch(err){
+const ms=Math.round(performance.now()-s);
+return __spdPut(t,{ok:!1,ms:Math.min(9999,Math.max(1,ms)),err:String(err?.message||err)})}finally{__spdInflight.delete(t)}})();
+return __spdInflight.set(t,j),j}
+export{v as a,re as b,ee as c,Z as d,probeStreamMeta as e,useAltQualityProbe as f,getLineSpeed as g,probeLineSpeed as h,getStreamMeta as m,ne as p,te as r,se as s,W as u};

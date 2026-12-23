@@ -1,5 +1,5 @@
 /* 幕境 LUMIÈRE PWA Service Worker：外壳支持云端热更新与离线兜底，采集接口与同源代理走网络 */
-const CACHE = 'lumiere-shell-v47'
+const CACHE = 'lumiere-shell-v48'
 const SHELL = ['./', './index.html', './offline.html', './manifest.webmanifest', './assets/kanju-C7v9K2mP.js', './icons/icon-192.png?v=2', './icons/icon-512.png?v=2', './icons/apple-touch-icon.png?v=2']
 
 self.addEventListener('install', (event) => {

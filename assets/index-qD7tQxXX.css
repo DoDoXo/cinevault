@@ -379,5 +379,24 @@ html{--accent:#e8ecf4!important;--accent-rgb:232,236,244!important}
 .alt-item.active,.alt-card.active{border-color:rgba(255,255,255,.32)!important;background:rgba(255,255,255,.09)!important}
 .alt-avatar,.site-avatar{background:rgba(255,255,255,.1)!important;color:#f5f6f8!important;border:1px solid rgba(255,255,255,.14)!important}
 .tag-rec,.rec-badge,.line-badge{background:rgba(255,255,255,.14)!important;color:#f5f6f8!important;border-color:rgba(255,255,255,.18)!important}
+/* === CineVault 2.3.3: continue-watching portrait posters + mobile/iOS smooth scrolling === */
+.continue-card{flex:0 0 138px!important;width:138px!important}
+.continue-card .thumb{aspect-ratio:2/3!important;border-radius:16px!important}
+.continue-card .thumb img,.continue-card .thumb .poster img{object-fit:contain!important;object-position:center center!important;background:radial-gradient(circle at 50% 28%,#1b2741,#080c14 78%)!important}
+.continue-card .thumb .poster{aspect-ratio:auto!important;height:100%!important;background:radial-gradient(circle at 50% 28%,#1b2741,#080c14 78%)!important}
+.continue-card .ear,.continue-card .ep{max-width:calc(100% - 14px)!important}
+html[data-perf=mobile] .app>.page,html[data-platform=ios] .app>.page,html[data-platform=android] .app>.page{will-change:auto!important;backface-visibility:visible!important}
+html[data-perf=mobile] .page,html[data-platform=ios] .page,html[data-platform=android] .page{animation-duration:.22s!important;animation-fill-mode:backwards!important}
+html[data-perf=mobile] .dock__inner,html[data-platform=ios] .dock__inner,html[data-platform=android] .dock__inner{background:rgba(15,16,20,.94)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;transform:translate3d(0,0,0)}
+html[data-perf=mobile] .dock.dock--rail,html[data-platform=ios] .dock.dock--rail,html[data-platform=android] .dock.dock--rail{background:rgba(15,16,20,.94)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html[data-perf=mobile] .dock__lens,html[data-platform=ios] .dock__lens,html[data-platform=android] .dock__lens{transition-duration:.18s!important;box-shadow:none!important}
+html[data-perf=mobile] .hero-bg img,html[data-platform=ios] .hero-bg img,html[data-platform=android] .hero-bg img{animation:none!important;transform:none!important;will-change:auto!important}
+html[data-perf=mobile] .ambient__image,html[data-platform=ios] .ambient__image,html[data-platform=android] .ambient__image{-webkit-filter:none!important;filter:none!important;opacity:.2!important;transform:none!important}
+html[data-perf=mobile] .ambient__orb,html[data-platform=ios] .ambient__orb,html[data-platform=android] .ambient__orb{will-change:auto!important;animation:none!important}
+html[data-perf=mobile] .hero-tag,html[data-perf=mobile] .hero-meta span,html[data-perf=mobile] .hero-arrow,html[data-perf=mobile] .continue-card .ep,html[data-platform=ios] .hero-tag,html[data-platform=ios] .hero-meta span,html[data-platform=ios] .hero-arrow,html[data-platform=ios] .continue-card .ep,html[data-platform=android] .hero-tag,html[data-platform=android] .hero-meta span,html[data-platform=android] .hero-arrow,html[data-platform=android] .continue-card .ep{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(8,11,18,.72)!important}
+html[data-perf=mobile] .hscroll,html[data-perf=mobile] .hscroll-row,html[data-perf=mobile] .hscroll-x{scroll-snap-type:none!important;-webkit-overflow-scrolling:touch}
+html[data-scrolling="1"] .hero-bg img,html[data-scrolling="1"] .ambient__orb,html[data-scrolling="1"] .ambient__image,html[data-scrolling="1"] .hero-copy{animation-play-state:paused!important}
+html[data-platform=ios] body{overscroll-behavior-y:none}
+html[data-perf=mobile] .vod-card{contain:layout paint style!important}
 
 
