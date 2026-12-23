@@ -1,7 +1,7 @@
 {
-  "version": "2.4.0",
-  "nativeVersionCode": 224,
-  "notes": "1. 新增「一起看」放映厅：2 人同看一部片，房主控场、画面进度自动同步，支持文字聊天与点对点语音通话\n2. Android 壳新增 WebView 麦克风权限支持，App 内也可用放映厅语音\n3. Service Worker 缓存升级 v49",
+  "version": "2.4.1",
+  "nativeVersionCode": 225,
+  "notes": "1. 「一起看」升级：两边都能操作（播放 / 暂停 / 拖动进度 / 换集），画面双向实时对齐；语音与画面自动校准\n2. 修复 iOS 添加到主屏幕后，从播放页返回或切后台回来偶发黑屏\n3. 自动跳过片源内嵌的棋牌广告分段\n4. 播放页内常驻「一起看」入口，不再被全屏播放遮挡",
   "apkUrl": "https://github.com/DoDoXo/cinevault/releases/download/latest-apk/CineVault-latest.apk",
   "apkMirrorUrl": "https://yingxia.cc.cd/api/proxy?url=https%3A%2F%2Fgithub.com%2FDoDoXo%2Fcinevault%2Freleases%2Fdownload%2Flatest-apk%2FCineVault-latest.apk"
 }

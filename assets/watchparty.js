@@ -1,6 +1,6 @@
 /* 幕境 LUMIÈRE ·「一起看」放映厅（网页 / PWA / Android WebView 通用独立模块）
  * 房间服务：Cloudflare Worker + Durable Object（watch-party/worker.js）
- * 能力：2 人同步观影（房主控场）/ 文字聊天 / WebRTC 点对点语音
+ * 能力：2 人同步观影（双向操作、画面自动对齐）/ 文字聊天 / WebRTC 点对点语音
  */
 (() => {
   // 房间服务地址：优先同源 /watch-api（走主站 yingxia.cc.cd，国内可直连），连不上再回退 workers.dev
@@ -26,6 +26,7 @@
   const S = {
     code: '',
     role: '', // host | guest
+    slot: 0, // 服务端分配的槽位 1/2
     ws: null,
     wsBaseIdx: 0,
     connected: false,
@@ -40,11 +41,25 @@
     localStream: null,
     pc: null,
     audioEl: null,
+    audioUnlockBound: false,
+    actx: null,
     pendingIce: [],
     lastSync: null,
-    syncTimer: null,
     applyTimer: null,
-    hostHooked: false,
+    syncHooked: false,
+    heartTimer: null,
+    broadcastTimer: null,
+    rateFixTimer: null,
+    leader: false, // 最后操作播放的人负责广播状态（任一方都可以成为 leader）
+    lastLocalAt: 0, // 本机最后一次播放操作时间（本地时钟）
+    lastActionAt: 0, // 本机最后一次操作换算到服务端时钟（用于判断“谁的操作更新”）
+    lastGotSyncAt: 0, // 最近一次收到并采纳对方同步的时间（本地时钟，用于无主时兜底对齐）
+    remoteUntil: 0, // 应用远端同步期间的静默截止时间（不回声广播）
+    clockSkew: 0, // 服务端时钟 - 本地时钟
+    clockSkewSet: false,
+    baseRate: 1, // 期望倍速（不含追赶微调）
+    exited: false, // 本机主动退出了播放页（不再被拉回）
+    applyTries: 0,
     invited: '',
   };
 
@@ -55,20 +70,26 @@
     return n;
   };
   const findVideo = () => document.querySelector('video');
+  const normHash = (h) => {
+    let s = String(h || '').split('?')[0].replace(/^#/, '');
+    if (!s.startsWith('/')) s = '/' + s;
+    return s || '/';
+  };
+  const isPlayRoute = (h) => /^\/play\//.test(normHash(h));
 
   /* ---------------- 样式 ---------------- */
   const STYLE = `
-  #wp-fab{position:fixed;right:14px;bottom:calc(88px + env(safe-area-inset-bottom,0px));z-index:9990;display:flex;align-items:center;gap:6px;
+  #wp-fab{position:fixed;right:14px;bottom:calc(88px + env(safe-area-inset-bottom,0px));z-index:12010;display:flex;align-items:center;gap:6px;
     padding:9px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.14);
     background:rgba(18,20,28,.72);-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5);
     color:#f3f5fa;font:600 13px/1 -apple-system,BlinkMacSystemFont,'PingFang SC',sans-serif;letter-spacing:.02em;
-    box-shadow:0 8px 24px rgba(0,0,0,.42);cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent;transition:transform .16s ease,background .16s ease}
+    box-shadow:0 8px 24px rgba(0,0,0,.42);cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent;transition:transform .16s ease,background .16s ease,opacity .16s ease}
   #wp-fab:active{transform:scale(.94);background:rgba(32,36,48,.86)}
   #wp-fab .wp-dot{width:7px;height:7px;border-radius:50%;background:#3ddc84;box-shadow:0 0 8px #3ddc84;display:none}
   #wp-fab.wp-in .wp-dot{display:block}
   #wp-panel{position:fixed;right:12px;left:auto;bottom:calc(140px + env(safe-area-inset-bottom,0px));width:min(360px,calc(100vw - 24px));max-height:min(70vh,560px);
-    z-index:9995;display:none;flex-direction:column;overflow:hidden;border-radius:22px;border:1px solid rgba(255,255,255,.14);
-    background:rgba(14,16,24,.9);-webkit-backdrop-filter:blur(24px) saturate(1.5);backdrop-filter:blur(24px) saturate(1.5);
+    z-index:12020;display:none;flex-direction:column;overflow:hidden;border-radius:22px;border:1px solid rgba(255,255,255,.14);
+    background:rgba(14,16,24,.94);-webkit-backdrop-filter:blur(24px) saturate(1.5);backdrop-filter:blur(24px) saturate(1.5);
     box-shadow:0 18px 48px rgba(0,0,0,.55);color:#eef1f7;font:14px/1.45 -apple-system,BlinkMacSystemFont,'PingFang SC',sans-serif}
   #wp-panel.wp-open{display:flex}
   .wp-head{display:flex;align-items:center;justify-content:space-between;padding:12px 14px 10px;border-bottom:1px solid rgba(255,255,255,.08)}
@@ -95,14 +116,22 @@
   .wp-msg.wp-peer{align-self:flex-start;background:rgba(255,255,255,.1);color:#eef1f7}
   .wp-msg.wp-me{align-self:flex-end;background:#e9edf5;color:#0c0e14}
   .wp-msg.wp-sys{align-self:center;background:none;color:#7c8494;font-size:11px;padding:2px 0;max-width:100%}
-  .wp-toast{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;
+  .wp-toast{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:12040;
     padding:9px 16px;border-radius:999px;background:rgba(20,22,30,.92);border:1px solid rgba(255,255,255,.12);
     color:#fff;font:13px/1.3 -apple-system,BlinkMacSystemFont,'PingFang SC',sans-serif;pointer-events:none;opacity:0;transition:opacity .2s ease}
   .wp-toast.wp-show{opacity:1}
-  #wp-tap{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9999;padding:12px 20px;border-radius:999px;
+  #wp-tap{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:12030;padding:12px 20px;border-radius:999px;
     border:none;background:#f4f6fb;color:#0b0d13;font:700 14px/1.2 -apple-system,BlinkMacSystemFont,'PingFang SC',sans-serif;
     box-shadow:0 12px 36px rgba(0,0,0,.6);cursor:pointer;display:none}
   #wp-tap.wp-show{display:block}
+  /* 播放页里：入口浮在播放器控制层之上，位置避开底部进度条，常驻可见 */
+  body:has(.player) #wp-fab{right:calc(10px + env(safe-area-inset-right,0px));bottom:calc(118px + env(safe-area-inset-bottom,0px));padding:8px 12px;font-size:12px}
+  body:has(.player) #wp-panel{bottom:calc(166px + env(safe-area-inset-bottom,0px));max-height:min(64vh,520px)}
+  body:has(.player-sheet) #wp-fab{opacity:0;pointer-events:none}
+  @media (orientation:landscape) and (max-height:540px){
+    body:has(.player) #wp-fab{bottom:calc(58px + env(safe-area-inset-bottom,0px))}
+    body:has(.player) #wp-panel{bottom:calc(100px + env(safe-area-inset-bottom,0px));max-height:70vh}
+  }
   `.trim();
 
   /* ---------------- Toast ---------------- */
@@ -189,7 +218,7 @@
   /* ---------------- 大厅 ---------------- */
   function renderLobby() {
     body.innerHTML = '';
-    body.appendChild(el('div', 'wp-hint', '两个人一起看同一部片子：房主创建放映厅，把房间码或邀请链接发给朋友，朋友加入后画面会自动同步，还能语音和打字聊天。'));
+    body.appendChild(el('div', 'wp-hint', '两个人一起看同一部片子：任一方创建放映厅，把房间码或邀请链接发给朋友，朋友加入后两边都能操作，画面会自动对齐，还能语音和打字聊天。'));
 
     const createBtn = el('button', 'wp-btn wp-primary', '＋ 创建放映厅（我当房主）');
     createBtn.addEventListener('click', () => {
@@ -299,7 +328,7 @@
     ui.micBtn = micBtn;
     ui.voiceEndBtn = voiceEndBtn;
 
-    const voiceHint = el('div', 'wp-hint', '语音是点对点直连；第一次开启需要允许麦克风权限。');
+    const voiceHint = el('div', 'wp-hint', '语音是点对点直连；第一次开启需要允许麦克风权限，两边都点「开启语音」即可通话。');
     body.appendChild(voiceHint);
 
     // 聊天
@@ -338,8 +367,8 @@
     let text = '';
     if (!S.connected) text = '连接中…';
     else if (!S.role) text = '已连接，等待分配身份…';
-    else if (S.role === 'host') text = S.peerOnline ? '朋友已加入 · 你是房主，播放进度由你控制' : '等待朋友加入…（把房间码 / 邀请链接发给对方）';
-    else text = '已加入 · 跟随房主播放（房主控制播放/暂停/换集）';
+    else if (S.role === 'host') text = S.peerOnline ? '朋友已加入 · 任一方播放 / 暂停 / 拖动进度，两边自动对齐' : '等待朋友加入…（把房间码 / 邀请链接发给对方）';
+    else text = '已加入 · 双向同步：谁操作都可以，两边画面自动对齐';
     ui.status.textContent = text;
     ui.status.classList.toggle('wp-on', !!S.connected && (S.role === 'guest' || S.peerOnline));
     if (ui.micBtn) updateMicUi();
@@ -397,6 +426,11 @@
       if (S.ws !== ws) return;
       S.connected = false;
       S.peerOnline = false;
+      S.leader = false;
+      S.lastLocalAt = 0;
+      S.lastActionAt = 0;
+      S.lastGotSyncAt = 0;
+      S.clockSkewSet = false;
       endVoice(false);
       if (S.roomFull || ev.code === 4001) {
         toast('这个放映厅已经满员了（最多 2 人）');
@@ -427,14 +461,24 @@
 
   function leaveLocal() {
     clearTimeout(S.retryTimer);
+    clearTimeout(S.broadcastTimer);
+    clearTimeout(S.rateFixTimer);
     S.code = '';
     S.role = '';
+    S.slot = 0;
     S.wsBaseIdx = 0;
     S.connected = false;
     S.peerOnline = false;
+    S.leader = false;
+    S.lastLocalAt = 0;
+    S.lastActionAt = 0;
+    S.lastGotSyncAt = 0;
     S.lastSync = null;
+    S.clockSkewSet = false;
+    S.baseRate = 1;
+    S.exited = false;
+    S.applyTries = 0;
     endVoice(false);
-    unhookHost();
     updateFab();
     if (S.panelOpen) renderLobby();
   }
@@ -448,12 +492,29 @@
   /* ---------------- 消息处理 ---------------- */
   function handleMessage(msg) {
     switch (msg.type) {
+      case 'pong': {
+        const st = Number(msg.t) || 0;
+        if (st) {
+          const skew = st - Date.now();
+          if (!S.clockSkewSet || skew > S.clockSkew) { S.clockSkew = skew; S.clockSkewSet = true; }
+        }
+        break;
+      }
       case 'sys':
         if (msg.event === 'welcome') {
+          S.slot = Number(msg.slot) || 0;
+          wsSend({ type: 'ping' });
           S.role = msg.slot === 1 ? 'host' : 'guest';
+          S.clockSkewSet = false;
           updateRoomStatus();
-          if (S.role === 'host') hookHost();
-          if (S.role === 'host' && S.peerOnline) sendSync();
+          if (Number(msg.peers) > 0) {
+            // 房间里已经有人：要一份最新播放状态来对齐
+            S.peerOnline = true;
+            updateRoomStatus();
+            setTimeout(() => wsSend({ type: 'sync-req' }), 220);
+          } else {
+            S.leader = true;
+          }
           break;
         }
         if (msg.event === 'full') { S.roomFull = true; break; }
@@ -461,11 +522,10 @@
           S.peerOnline = true;
           updateRoomStatus();
           addChat('sys', '对方已加入放映厅');
-          if (S.role === 'host') {
-            sendSync();
-            setTimeout(sendSync, 700);
-            setTimeout(sendSync, 1600);
-          }
+          // 房间里原有的这位把当前状态发给新来的；只发一次 —— 对方 welcome 后会自动 sync-req，
+          // 之后靠心跳持续校准。多余的延时重发会和对方刚发生的操作撞车（旧状态盖新操作）。
+          markLocalAction();
+          sendSync();
           break;
         }
         if (msg.event === 'peer-left') {
@@ -476,8 +536,33 @@
           break;
         }
         break;
-      case 'sync':
-        if (S.role === 'guest') applySync(msg);
+      case 'sync': {
+        const from = Number(msg.from) || 0;
+        if (from && S.slot && from === S.slot) break;
+        const serverTs = Number(msg.ts) || Date.now();
+        const skew = serverTs - Date.now();
+        if (!S.clockSkewSet) { S.clockSkew = skew; S.clockSkewSet = true; }
+        else if (skew > S.clockSkew) S.clockSkew = skew; // 取最小延迟样本
+        // 用“操作发生时间（服务端时钟）”判断谁更新：心跳虽然刚发出，但带的是 leader 上次操作的时间，
+        // 不会把对方刚做的操作盖掉；对方操作更新则采纳并跟随。几乎同时（±20ms）则房主（小 slot）优先。
+        const at = Number(msg.at) || 0;
+        const mine = S.lastActionAt || 0;
+        if (mine && at) {
+          if (at < mine - 20) break;
+          if (Math.abs(at - mine) <= 20 && from && S.slot && from > S.slot) break;
+        }
+        if (at > mine) S.lastActionAt = at;
+        S.leader = false;
+        S.lastGotSyncAt = Date.now();
+        applySync(msg);
+        break;
+      }
+      case 'sync-req':
+        // 对方在等最新状态：leader 回一份；极小概率双方都不是 leader 时由房主接管，避免两边干等
+        if (findVideo()) {
+          if (!S.leader && S.slot === 1 && S.peerOnline) markLocalAction();
+          if (S.leader) sendSync();
+        }
         break;
       case 'chat':
         addChat('peer', String(msg.text || '').slice(0, CHAT_MAX));
@@ -500,46 +585,142 @@
     }
   }
 
-  /* ---------------- 同步播放 ---------------- */
-  function hostState() {
+  /* ---------------- 同步播放（双向） ---------------- */
+  function markLocalAction() {
+    S.leader = true;
+    const now = Date.now();
+    S.lastLocalAt = now;
+    S.lastActionAt = now + (S.clockSkewSet ? S.clockSkew : 0);
+  }
+  function localState() {
     const v = findVideo();
     if (!v) return null;
-    return { type: 'sync', t: v.currentTime || 0, p: v.paused, d: v.duration || 0, r: location.hash || '#/', ts: Date.now() };
+    return {
+      type: 'sync',
+      t: v.currentTime || 0,
+      p: v.paused,
+      d: v.duration || 0,
+      r: location.hash || '#/',
+      rate: S.baseRate || 1,
+      at: S.lastActionAt || 0,
+    };
   }
   function sendSync() {
-    if (S.role !== 'host' || !S.connected) return;
-    const st = hostState();
+    if (!S.connected || !S.role) return;
+    const st = localState();
     if (!st) return;
     wsSend(st);
   }
-  function hookHost() {
-    if (S.hostHooked) return;
-    S.hostHooked = true;
-    if (!S.syncTimer) S.syncTimer = setInterval(sendSync, 1500);
-    const onEv = (e) => {
-      if (e && e.target && e.target.tagName === 'VIDEO') setTimeout(sendSync, 60);
-    };
-    ['play', 'pause', 'seeked', 'loadeddata', 'playing', 'ratechange', 'ended'].forEach((ev) =>
-      document.addEventListener(ev, onEv, true)
-    );
-    window.addEventListener('hashchange', () => setTimeout(sendSync, 300));
+  function scheduleBroadcast(delay) {
+    clearTimeout(S.broadcastTimer);
+    S.broadcastTimer = setTimeout(() => { S.broadcastTimer = null; sendSync(); }, delay == null ? 60 : delay);
   }
-  function unhookHost() {
-    // 计时器与事件监听保留（一次性注册），离开房间后 sendSync 会因为角色不是 host 直接 return
+
+  // 本机对播放器的任何操作（播放 / 暂停 / 拖动 / 倍速 / 换集）都会成为新的 leader 并广播；
+  // 不区分房主还是朋友 —— 两边都能操作，后操作的一方为准。
+  function hookSync() {
+    if (S.syncHooked) return;
+    S.syncHooked = true;
+    const onMediaEvent = (e) => {
+      const t = e.target;
+      if (!t || t.tagName !== 'VIDEO') return;
+      if (!S.code || !S.connected) {
+        if (e.type === 'ratechange') S.baseRate = t.playbackRate || 1;
+        return;
+      }
+      if (S.exited) return;
+      const m = S.lastSync;
+      if (Date.now() < S.remoteUntil && m) {
+        // 正在应用远端状态：只有和远端目标一致的“回声事件”才忽略；
+        // 用户此时本机操作出的新状态（暂停/拖动/改速）照样生效并广播。
+        let same = false;
+        if (e.type === 'ratechange') {
+          const base = m.rate || 1;
+          same = Math.abs((t.playbackRate || 1) - base) <= Math.max(0.02, base * 0.15);
+        } else if (e.type === 'play' || e.type === 'pause' || e.type === 'ended') {
+          same = e.type === 'ended' ? !!m.p : !!t.paused === !!m.p;
+        } else if (e.type === 'seeked') {
+          const rate = m.rate || 1;
+          const el2 = m.p ? 0 : Math.max(0, (Date.now() + S.clockSkew - m.ts) / 1000) * rate;
+          const tgt = m.t + Math.min(el2, 15);
+          same = Math.abs((t.currentTime || 0) - tgt) < 3.2;
+        }
+        if (same) return;
+      }
+      if (e.type === 'ratechange') S.baseRate = t.playbackRate || 1;
+      markLocalAction();
+      scheduleBroadcast(60);
+    };
+    ['play', 'pause', 'seeked', 'ratechange', 'ended'].forEach((ev) =>
+      document.addEventListener(ev, onMediaEvent, true)
+    );
+    // 新视频加载完成：若不是 leader，主动要一份最新状态
+    document.addEventListener('loadeddata', (e) => {
+      const t = e.target;
+      if (!t || t.tagName !== 'VIDEO') return;
+      if (!S.code || !S.connected || S.leader) return;
+      setTimeout(() => { if (S.code && S.connected && !S.leader) wsSend({ type: 'sync-req' }); }, 350);
+    }, true);
+    // 本机换集 / 返回
+    window.addEventListener('hashchange', () => {
+      if (!S.code) return;
+      const cur = normHash(location.hash);
+      if (Date.now() < S.remoteUntil) return; // 远端同步驱动的跳转
+      if (isPlayRoute(cur)) {
+        S.exited = false;
+        markLocalAction();
+        const t0 = S.lastLocalAt;
+        // 等路由/播放器挂好新视频后再补发一次；期间对方若有操作（lastLocalAt 变了）就不补发
+        setTimeout(() => { if (S.leader && S.lastLocalAt === t0 && S.code && S.connected) sendSync(); }, 500);
+      } else {
+        // 本机主动退出播放页：不再被对方的进度拉回
+        S.exited = true;
+        S.leader = false;
+      }
+    });
+    // 心跳：leader 每 1 秒检查一次 —— 是 leader 就广播进度；长时间收不到对方状态（双方都不是 leader
+    // 的极小概率竞态）则由房主接管状态或向对方要一份，保证不会两边各播各的
+    if (!S.heartTimer) {
+      S.heartTimer = setInterval(() => {
+        if (!S.code || !S.connected || !S.role) return;
+        if (Date.now() - (S.lastPingAt || 0) > 8000) { S.lastPingAt = Date.now(); wsSend({ type: 'ping' }); }
+        if (S.leader) { sendSync(); return; }
+        if (!S.peerOnline) return;
+        if (Date.now() - (S.lastGotSyncAt || 0) < 3200) return;
+        if (S.slot === 1) {
+          markLocalAction();
+          sendSync();
+        } else {
+          wsSend({ type: 'sync-req' });
+        }
+      }, 1000);
+    }
+    // 从后台切回来：重新对齐一次
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible') return;
+      if (!S.code || !S.connected || !S.role) return;
+      if (S.leader) sendSync();
+      else wsSend({ type: 'sync-req' });
+    });
   }
 
   function applySync(msg) {
-    S.lastSync = {
+    const m = {
       t: Number(msg.t) || 0,
       p: !!msg.p,
       r: msg.r || '',
       ts: Number(msg.ts) || Date.now(),
+      rate: Number(msg.rate) > 0 ? Number(msg.rate) : 1,
     };
-    const r = S.lastSync.r;
-    const cur = location.hash || '#/';
-    if (r && r !== cur) {
-      // 房主换集 / 切到别的影片：跟随跳转，等新页面 video 出来再对齐
-      try { location.hash = r; } catch (_) {}
+    S.lastSync = m;
+    const target = m.r ? normHash(m.r) : '';
+    const cur = normHash(location.hash);
+    if (target && target !== cur) {
+      // 对方换集 / 进了播放页：只跟随到播放页；本机已退出的不强行拉回
+      if (!isPlayRoute(target) || S.exited) return;
+      S.remoteUntil = Date.now() + 1600;
+      try { location.hash = '#' + target; } catch (_) {}
+      scheduleApply(700);
       return;
     }
     scheduleApply(0);
@@ -548,37 +729,80 @@
     clearTimeout(S.applyTimer);
     S.applyTimer = setTimeout(applyVideoState, delay || 0);
   }
+  function cancelRateFix() {
+    clearTimeout(S.rateFixTimer);
+    S.rateFixTimer = null;
+  }
   function applyVideoState() {
     const m = S.lastSync;
-    if (!m || S.role !== 'guest') return;
+    if (!m) return;
+    if (S.exited) return;
     const v = findVideo();
     if (!v || v.readyState < 1) {
       S.applyTries = (S.applyTries || 0) + 1;
-      if (S.applyTries < 24) scheduleApply(450);
+      if (S.applyTries < 30) scheduleApply(400);
       return;
     }
+    if (v.seeking) { scheduleApply(180); return; } // 本机正在拖动：等它落定，别把进度拽回去
     S.applyTries = 0;
-    const elapsed = m.p ? 0 : Math.max(0, (Date.now() - m.ts) / 1000);
-    const target = m.t + elapsed;
+    const rate = m.rate > 0 ? m.rate : 1;
+    if (Math.abs((S.baseRate || 1) - rate) > 0.01) S.baseRate = rate;
+    const elapsed = m.p ? 0 : Math.max(0, (Date.now() + S.clockSkew - m.ts) / 1000) * rate;
+    const target = m.t + Math.min(elapsed, 15);
     if (!isFinite(target)) return;
     const cur = v.currentTime || 0;
-    const drift = cur - target;
-    const limit = m.p ? 0.8 : 1.6;
-    if (Math.abs(drift) > limit) {
-      try { v.currentTime = target; } catch (_) {}
-    }
+    const drift = cur - target; // >0 本地超前，<0 本地落后
+    let changed = false;
+    const mark = (ms) => { S.remoteUntil = Math.max(S.remoteUntil, Date.now() + ms); changed = true; };
+
     if (m.p) {
-      if (!v.paused) v.pause();
-    } else {
-      if (v.paused) {
+      cancelRateFix();
+      if (!v.paused) { mark(900); try { v.pause(); } catch (_) {} }
+      if (Math.abs(drift) > 0.4) { mark(1200); try { v.currentTime = Math.max(0, target); } catch (_) {} }
+      if (Math.abs((v.playbackRate || 1) - rate) > 0.02) { mark(600); try { v.playbackRate = rate; } catch (_) {} }
+      return;
+    }
+
+    if (v.paused) {
+      mark(900);
+      try {
         const p = v.play();
         if (p && p.catch) {
           p.catch(() => {
-            if (S.role === 'guest' && S.lastSync && !S.lastSync.p) tapBtn.classList.add('wp-show');
+            if (S.lastSync && !S.lastSync.p) tapBtn.classList.add('wp-show');
           });
         }
-      }
+      } catch (_) {}
     }
+
+    if (Math.abs(drift) > 2.2) {
+      // 偏差太大：直接对齐时间点
+      cancelRateFix();
+      mark(1400);
+      try { v.currentTime = Math.max(0, target); } catch (_) {}
+      try { v.playbackRate = rate; } catch (_) {}
+    } else if (Math.abs(drift) > 0.3) {
+      // 偏差不大：微调播放速率平滑追赶，避免画面跳一下（音画不脱节）
+      const adj = Math.abs(drift) > 0.9 ? 0.12 : 0.06;
+      const want = Math.max(0.25, Math.min(4, rate * (drift > 0 ? 1 - adj : 1 + adj)));
+      if (Math.abs((v.playbackRate || 1) - want) > 0.015) { mark(600); try { v.playbackRate = want; } catch (_) {} }
+      clearTimeout(S.rateFixTimer);
+      const ms = Math.min(8000, Math.max(700, (Math.abs(drift) / (rate * adj)) * 1000));
+      S.rateFixTimer = setTimeout(() => {
+        S.rateFixTimer = null;
+        if (S.exited) return;
+        const vv = findVideo();
+        if (vv && !vv.paused) {
+          S.remoteUntil = Math.max(S.remoteUntil, Date.now() + 500);
+          try { vv.playbackRate = S.baseRate || 1; } catch (_) {}
+        }
+      }, ms);
+    } else if (Math.abs((v.playbackRate || 1) - rate) > 0.02) {
+      cancelRateFix();
+      mark(600);
+      try { v.playbackRate = rate; } catch (_) {}
+    }
+    if (!changed) S.remoteUntil = Math.max(S.remoteUntil, Date.now() + 120);
   }
 
   /* ---------------- 语音（WebRTC 点对点） ---------------- */
@@ -588,10 +812,28 @@
     a.autoplay = true;
     a.playsInline = true;
     a.setAttribute('playsinline', '');
+    a.setAttribute('webkit-playsinline', '');
     a.style.display = 'none';
     document.body.appendChild(a);
     S.audioEl = a;
     return a;
+  }
+  function unlockAudioSession() {
+    // 在用户点击手势里先解锁音频会话（iOS PWA 要求），保证远端语音能自动播放
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) {
+        if (!S.actx) S.actx = new AC();
+        if (S.actx.state === 'suspended' && S.actx.resume) S.actx.resume().catch(() => {});
+      }
+    } catch (_) {}
+    try {
+      const a = ensureAudioEl();
+      if (a.paused) {
+        const p = a.play();
+        if (p && p.catch) p.catch(() => {});
+      }
+    } catch (_) {}
   }
   function ensurePC() {
     if (S.pc) return S.pc;
@@ -609,9 +851,21 @@
       updateMicUi();
     };
     pc.ontrack = (e) => {
+      try { if (e.receiver) { e.receiver.playoutDelayHint = 0; e.receiver.jitterBufferTarget = 0; } } catch (_) {}
       const a = ensureAudioEl();
       a.srcObject = e.streams[0] || new MediaStream([e.track]);
-      a.play().catch(() => {});
+      const tryPlay = () => {
+        const p = a.play();
+        if (p && p.catch) p.catch(() => {});
+      };
+      tryPlay();
+      if (!S.audioUnlockBound) {
+        S.audioUnlockBound = true;
+        const onTap = () => {
+          if (S.audioEl && S.audioEl.srcObject) tryPlay();
+        };
+        document.addEventListener('pointerdown', onTap, { capture: true, passive: true });
+      }
     };
     return pc;
   }
@@ -632,13 +886,32 @@
       try { await pc.addIceCandidate(c); } catch (_) {}
     }
   }
+  async function attachLocalTrack(pc, stream) {
+    const track = stream.getAudioTracks().find((t) => t.readyState === 'live') || stream.getAudioTracks()[0];
+    if (!track) return;
+    if (pc.getSenders().some((s) => s.track && s.track.kind === 'audio')) return;
+    let tr = null;
+    try {
+      const trs = pc.getTransceivers ? pc.getTransceivers() : [];
+      tr = trs.find((t) => !(t.sender && t.sender.track) && t.receiver && t.receiver.track && t.receiver.track.kind === 'audio');
+    } catch (_) {}
+    try {
+      if (tr) {
+        await tr.sender.replaceTrack(track);
+        try { if (tr.direction === 'recvonly') tr.direction = 'sendrecv'; } catch (_) {}
+        return;
+      }
+      pc.addTrack(track, stream);
+    } catch (_) {
+      try { pc.addTrack(track, stream); } catch (_) {}
+    }
+  }
   async function hostNegotiate() {
     const pc = ensurePC();
     if (!pc || S.role !== 'host') return;
     try {
-      if (!S.localStream && !pc.getTransceivers().length) {
-        pc.addTransceiver('audio', { direction: 'sendrecv' });
-      }
+      if (!pc.getTransceivers().length) pc.addTransceiver('audio', { direction: 'sendrecv' });
+      if (S.localStream) await attachLocalTrack(pc, S.localStream);
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
       wsSend({ type: 'rtc-offer', sdp: pc.localDescription });
@@ -650,11 +923,9 @@
     const pc = ensurePC();
     if (!pc) return;
     try {
-      if (S.localStream && !pc.getSenders().some((s) => s.track && s.track.kind === 'audio')) {
-        for (const tr of S.localStream.getTracks()) pc.addTrack(tr, S.localStream);
-      }
       await pc.setRemoteDescription(sdp);
       await flushIce();
+      if (S.localStream) await attachLocalTrack(pc, S.localStream);
       const ans = await pc.createAnswer();
       await pc.setLocalDescription(ans);
       wsSend({ type: 'rtc-answer', sdp: pc.localDescription });
@@ -675,6 +946,7 @@
 
   async function toggleMic() {
     if (!S.micOn) {
+      unlockAudioSession();
       await startVoice();
     } else {
       S.muted = !S.muted;
@@ -688,6 +960,7 @@
       toast('当前环境不支持麦克风（需要 HTTPS 或新版 App）');
       return;
     }
+    unlockAudioSession();
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
@@ -698,16 +971,14 @@
       ensureAudioEl();
       const pc = ensurePC();
       if (!pc) return;
-      if (!pc.getSenders().some((s) => s.track && s.track.kind === 'audio')) {
-        for (const tr of stream.getTracks()) pc.addTrack(tr, stream);
-      }
+      await attachLocalTrack(pc, stream);
       updateMicUi();
       toast('麦克风已开启');
       if (S.role === 'host') await hostNegotiate();
       else wsSend({ type: 'rtc-need-offer' });
     } catch (err) {
       const name = (err && err.name) || '';
-      toast(name === 'NotAllowedError' ? '麦克风权限被拒绝了' : '无法使用麦克风：' + (name || '未知错误'));
+      toast(name === 'NotAllowedError' ? '麦克风权限被拒绝了' : name === 'InvalidStateError' ? '麦克风正被占用，请关掉其他录音/通话后再试' : '无法使用麦克风：' + (name || '未知错误'));
     }
   }
   function updateMicUi() {
@@ -744,6 +1015,7 @@
   function init() {
     if (document.getElementById('wp-fab')) return;
     buildUI();
+    hookSync();
     try {
       const q = new URLSearchParams(location.search).get('watch');
       if (q && CODE_RE.test(q.toUpperCase())) {
@@ -756,6 +1028,8 @@
       togglePanel(true);
       renderLobby();
     }
+    // 供其他模块（如播放器菜单）唤起放映厅
+    window.__wp = { open: () => togglePanel(true), close: () => togglePanel(false), code: () => S.code };
     // 页面离开时断开
     window.addEventListener('pagehide', () => {
       try { if (S.ws) S.ws.close(); } catch (_) {}
