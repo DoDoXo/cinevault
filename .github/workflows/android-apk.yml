@@ -1,15 +1,21 @@
-name: Build Android APK
+name: Build LUMIÈRE Android APK
 
 on:
   workflow_dispatch:
   push:
     branches: [ main ]
     paths:
+      - 'index.html'
       - 'offline.html'
+      - 'manifest.webmanifest'
+      - 'version.json'
+      - 'sw.js'
       - 'capacitor.config.json'
       - 'package.json'
       - 'package-lock.json'
       - 'scripts/**'
+      - 'assets/**'
+      - 'icons/**'
       - 'android/**'
       - '.github/workflows/android-apk.yml'
 
@@ -25,6 +31,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+          cache: npm
 
       - uses: actions/setup-java@v4
         with:
@@ -33,28 +40,95 @@ jobs:
 
       - name: Install dependencies & sync Capacitor
         run: |
-          npm install
+          npm ci
           npm run cap:sync
 
-      - name: Build Debug APK
+      - name: Verify static references
+        run: |
+          node -e "const fs=require('fs');const h=fs.readFileSync('index.html','utf8');for(const m of h.matchAll(/(?:src|href)=\"\.\/([^\"?]+)(?:\?[^\"]*)?\"/g)){if(!fs.existsSync(m[1]))throw new Error('missing asset: '+m[1]);}console.log('static refs ok')"
+
+      - name: Prepare signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            if [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
+              echo "::error::ANDROID_KEYSTORE_BASE64 已配置，但缺少密码或别名凭据"
+              exit 1
+            fi
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            {
+              echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/release.keystore"
+              echo "BUILD_VARIANT=release"
+              echo "SIGNING_LABEL=release"
+            } >> "$GITHUB_ENV"
+          else
+            {
+              echo "ANDROID_KEYSTORE_FILE=$GITHUB_WORKSPACE/android/app/debug.keystore"
+              echo "ANDROID_KEYSTORE_PASSWORD=android"
+              echo "ANDROID_KEY_ALIAS=androiddebugkey"
+              echo "ANDROID_KEY_PASSWORD=android"
+              echo "BUILD_VARIANT=debug"
+              echo "SIGNING_LABEL=stable-debug"
+            } >> "$GITHUB_ENV"
+          fi
+
+      - name: Build Android APK
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug
+          if [ "$BUILD_VARIANT" = "release" ]; then
+            ./gradlew --no-daemon assembleRelease
+          else
+            ./gradlew --no-daemon assembleDebug
+          fi
+
+      - name: Resolve APK path
+        id: apk
+        run: |
+          if [ "$BUILD_VARIANT" = "release" ]; then
+            APK="android/app/build/outputs/apk/release/app-release.apk"
+          else
+            APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          fi
+          test -f "$APK"
+          echo "path=$APK" >> "$GITHUB_OUTPUT"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: CineVault-android-debug
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: LUMIERE-android-${{ env.BUILD_VARIANT }}
+          path: ${{ steps.apk.outputs.path }}
 
-      - name: Publish latest APK release asset
+      - name: Publish Android releases
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk CineVault-latest.apk
-          if gh release view latest-apk >/dev/null 2>&1; then
-            gh release upload latest-apk CineVault-latest.apk --clobber
+          VERSION=$(node -p "require('./version.json').version")
+          APK_PATH="${{ steps.apk.outputs.path }}"
+          cp "$APK_PATH" CineVault-latest.apk
+          cp "$APK_PATH" "CineVault-${VERSION}.apk"
+          SHA=$(sha256sum CineVault-latest.apk | awk '{print $1}')
+          printf '%s  CineVault-latest.apk\n' "$SHA" > CineVault-latest.apk.sha256
+          printf '%s  CineVault-%s.apk\n' "$SHA" "$VERSION" > "CineVault-${VERSION}.apk.sha256"
+          cat CineVault-latest.apk.sha256
+
+          TAG="android-v${VERSION}-b${GITHUB_RUN_NUMBER}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "CineVault-${VERSION}.apk" "CineVault-${VERSION}.apk.sha256" --clobber
           else
-            gh release create latest-apk CineVault-latest.apk --title "CineVault Android Latest APK" --notes "Automated Android APK build (${{ github.sha }})"
+            gh release create "$TAG" "CineVault-${VERSION}.apk" "CineVault-${VERSION}.apk.sha256" \
+              --title "幕境 LUMIÈRE Android ${VERSION} (${SIGNING_LABEL})" \
+              --notes "Automated Android build from ${GITHUB_SHA} · variant=${BUILD_VARIANT} · signing=${SIGNING_LABEL}"
+          fi
+
+          if gh release view latest-apk >/dev/null 2>&1; then
+            gh release upload latest-apk CineVault-latest.apk CineVault-latest.apk.sha256 --clobber
+          else
+            gh release create latest-apk CineVault-latest.apk CineVault-latest.apk.sha256 \
+              --title "幕境 LUMIÈRE Android 最新 APK" \
+              --notes "Automated Android build from ${GITHUB_SHA} · variant=${BUILD_VARIANT} · signing=${SIGNING_LABEL}"
           fi
