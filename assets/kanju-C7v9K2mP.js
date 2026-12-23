@@ -405,6 +405,8 @@ function ticketOfOption(o) {
   return u.startsWith("resolve://") ? u.slice("resolve://".length) : "";
 }
 
+const BLURRY_LINE_RE = /hongniu|ffzy|lzi|lzzy|jszy|bfzy|guangsu|subo|jisu|huohu|wujin|xigua|yyzy|1080zyk|ruyi|ukzy|dytt|xinlang|haohua|maotai|douban|iqiyi|jinying|bdzy|sdzy|无水印|电影天堂|西瓜|暴风|如意|新浪|豪华|豆瓣|茅台|U酷|爱奇艺|红牛|非凡|量子|极速|光速|素博|火狐|无尽|金鹰/i;
+
 function lineRank(o) {
   const pid = String(o.provider_id || "");
   const lbl = String(o.label || o.name || "");
@@ -420,8 +422,8 @@ function lineRank(o) {
   else if (isCf) s += 380;
   if (/1080/i.test(txt)) s += 200;
   if (ticketOfOption(o)) s += 60;
-  // Penalize low-bitrate / cropped 608p third-party MacCMS fallbacks
-  if (/hongniu|ffzy|lzi|ikun|jszy|bfzy|guangsu|subo|jisu|huohu|wujin|suoni|xigua|yyzy|1080zyk|ruyi|ukzy|dytt/i.test(txt)) s -= 240;
+  // Penalize any remaining low-bitrate / cropped third-party fallback
+  if (BLURRY_LINE_RE.test(txt)) s -= 400;
   return s;
 }
 
@@ -458,12 +460,14 @@ export async function kanjuDetail(site, vodId) {
     .filter(o => {
       const u = String(o.url || "").trim();
       if (/^Dong-/i.test(u)) return false;
+      const txt = `${o.provider_id || ""} ${o.label || o.name || ""}`;
+      if (BLURRY_LINE_RE.test(txt)) return false;
       return Boolean(ticketOfOption(o) || /^https?:\/\//i.test(u));
     })
     .sort((a, b) => lineRank(b) - lineRank(a));
 
   const hiOnly = usableAll.filter(o => lineRank(o) > 0);
-  const usable = hiOnly.length ? [...hiOnly, ...usableAll.filter(o => lineRank(o) <= 0).slice(0, 3)] : usableAll;
+  const usable = hiOnly.length ? hiOnly : usableAll;
 
   const lines = usable.map((o, lineIdx) => {
     const pId = String(o.provider_id || "");
