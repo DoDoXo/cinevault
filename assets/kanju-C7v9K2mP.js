@@ -6,6 +6,7 @@
 const KANJU_HOST = "kanju.ai";
 const KANJU_BASE = "https://kanju.ai";
 const DEFAULT_CF_PROXY = "https://cinevault-proxy.lidodoxoxo.workers.dev/?url={url}";
+const PAGES_PROXY = "https://cinevault-app.pages.dev/api/proxy?url={url}";
 const SIGN_KEY = "557d0e4ae929f438da6bd84412374e6086b8af09b3fed54bf22601d5bf8c54a0";
 const PROTO_VER = "2026-07-05.library-v2.playback-v1";
 const CLIENT_NAME = "dianyingtiantang-frontend";
@@ -162,10 +163,22 @@ function isLocalhost() {
   }
 }
 
-function getEffectiveProxy() {
+function getProxyCandidates() {
+  const list = [];
+  try {
+    if (typeof location !== "undefined" && /\.pages\.dev$/i.test(location.hostname)) {
+      list.push("/api/proxy?url={url}");
+    }
+  } catch {}
+  list.push(PAGES_PROXY);
   const p = String(readSettings().corsProxy || "").trim();
-  if (!p || /proxy\.cors\.dev/i.test(p)) return DEFAULT_CF_PROXY;
-  return p;
+  if (p && !/proxy\.cors\.dev/i.test(p) && !list.includes(p)) list.push(p);
+  if (!list.includes(DEFAULT_CF_PROXY)) list.push(DEFAULT_CF_PROXY);
+  return list;
+}
+
+function getEffectiveProxy() {
+  return getProxyCandidates()[0];
 }
 
 function formatProxyUrl(proxyBase, targetUrl) {
@@ -237,50 +250,51 @@ async function kanjuRequest(method, pathQuery, body, timeoutMs = 8000) {
     return data;
   }
 
-  let targetUrl = "";
   const reqHeaders = { ...headers };
   const customRaw = String(readSettings().corsProxy || "").trim();
   const hasCustomNonCorsDev = Boolean(customRaw && !/proxy\.cors\.dev/i.test(customRaw));
-  if (isDesktop()) targetUrl = KANJU_BASE + pathQuery;
+  const candidates = [];
+  if (isDesktop()) candidates.push(KANJU_BASE + pathQuery);
+  else if (isLocalhost() && !hasCustomNonCorsDev) candidates.push("/__kanju" + pathQuery);
   else {
-    if (isLocalhost() && !hasCustomNonCorsDev) {
-      targetUrl = "/__kanju" + pathQuery;
-    } else {
-      targetUrl = formatProxyUrl(getEffectiveProxy(), KANJU_BASE + pathQuery);
-      if (sessionCookie) reqHeaders["x-cv-cookie"] = sessionCookie;
-    }
+    for (const px of getProxyCandidates()) candidates.push(formatProxyUrl(px, KANJU_BASE + pathQuery));
+    if (sessionCookie) reqHeaders["x-cv-cookie"] = sessionCookie;
   }
 
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
-  try {
-    const init = {
-      method: upperMethod,
-      headers: reqHeaders,
-      signal: ctrl.signal
-    };
-    if (hasBody) init.body = typeof body === "string" ? body : JSON.stringify(body);
-    const res = await fetch(targetUrl, init);
-    captureSessionCookie(res.headers);
-    const text = await res.text();
-    let json = null;
-    try { json = JSON.parse(text); } catch {}
-    if (res.status === 404 && isLocalhost() && !hasCustomNonCorsDev) {
-      throw new Error("本地预览未启用代理或需在 App 端使用看剧AI");
+  let lastErr = null;
+  for (const targetUrl of candidates) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      const init = {
+        method: upperMethod,
+        headers: reqHeaders,
+        signal: ctrl.signal
+      };
+      if (hasBody) init.body = typeof body === "string" ? body : JSON.stringify(body);
+      const res = await fetch(targetUrl, init);
+      captureSessionCookie(res.headers);
+      const text = await res.text();
+      let json = null;
+      try { json = JSON.parse(text); } catch {}
+      if (res.status === 404 && isLocalhost() && !hasCustomNonCorsDev) {
+        throw new Error("本地预览未启用代理或需在 App 端使用看剧AI");
+      }
+      if (res.status === 429) {
+        cooldownUntil = Date.now() + Number(json?.error?.retry_after_ms || 10000);
+        throw new Error("看剧AI 解析频率受限，请 10 秒后再试");
+      }
+      if (!res.ok) throw new Error(json?.error?.message || `HTTP ${res.status}`);
+      if (json === null) throw new Error("看剧AI 返回格式异常");
+      return json;
+    } catch (err) {
+      lastErr = err?.name === "AbortError" ? new Error("看剧AI 请求超时") : err;
+      if (/429|受限/.test(String(lastErr?.message || ""))) throw lastErr;
+    } finally {
+      clearTimeout(timer);
     }
-    if (res.status === 429) {
-      cooldownUntil = Date.now() + Number(json?.error?.retry_after_ms || 10000);
-      throw new Error("看剧AI 解析频率受限，请 10 秒后再试");
-    }
-    if (!res.ok) throw new Error(json?.error?.message || `HTTP ${res.status}`);
-    if (json === null) throw new Error("看剧AI 返回格式异常");
-    return json;
-  } catch (err) {
-    if (err?.name === "AbortError") throw new Error("看剧AI 请求超时");
-    throw err;
-  } finally {
-    clearTimeout(timer);
   }
+  throw lastErr || new Error("看剧AI 请求失败");
 }
 
 async function ensureSession(force = false) {
@@ -464,7 +478,8 @@ async function resolveTicket(ticket) {
   const isHls = res?.url_kind === "hls" || /\.m3u8(\?|#|$)/i.test(url) || /\/m3u8\//i.test(url);
   if (!isHls && !isNative() && !isDesktop()) {
     // Disguised MP4 (e.g. bytevod-lv2 returning image/jpeg) needs proper video/mp4 Content-Type for iOS Safari
-    url = `${DEFAULT_CF_PROXY.replace("?url={url}", "")}?mime=mp4&url=${encodeURIComponent(url)}`;
+    const px = getEffectiveProxy();
+    url = px.includes("{url}") ? `${px.split("?")[0]}?mime=mp4&url=${encodeURIComponent(url)}` : url;
   }
   return { url, isHls };
 }

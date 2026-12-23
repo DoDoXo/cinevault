@@ -1,5 +1,5 @@
 /* 影匣 PWA Service Worker：外壳支持云端热更新与离线兜底，采集接口走网络 */
-const CACHE = 'cinevault-shell-v33'
+const CACHE = 'cinevault-shell-v34'
 const SHELL = ['./', './index.html', './manifest.webmanifest', './assets/kanju-C7v9K2mP.js', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png']
 
 self.addEventListener('install', (event) => {
@@ -53,10 +53,10 @@ self.addEventListener('fetch', (event) => {
     return
   }
 
-  // 脚本与样式：网络优先（2.5 秒超时回退缓存），保证同文件名推送更新后 iOS/Android 都能立刻生效
+  // 脚本与样式：网络优先（12 秒超时回退缓存），保证移动网络下同步更新后 iOS/Android 都能稳定生效
   if (/\.(?:js|css)$/i.test(url.pathname)) {
     event.respondWith(
-      fetchWithTimeout(req, 2500, 'no-cache')
+      fetchWithTimeout(req, 12000, 'no-store')
         .then((res) => {
           if (res.ok) {
             const copy = res.clone()
