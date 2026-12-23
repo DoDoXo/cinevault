@@ -362,5 +362,10 @@ html[data-layout="tablet"] .player .player-sheet,html[data-layout="desktop"] .pl
 .slider::-moz-range-thumb{background:#f5f6f8!important;border:2px solid #090a0d!important;box-shadow:0 2px 8px rgba(0,0,0,.6)!important}
 .cat-pill svg,.cat-chip svg{color:rgba(245,246,248,.78)!important}
 .badge.accent,.tag.accent,.pill.accent{background:rgba(255,255,255,.14)!important;color:#f5f6f8!important;border-color:rgba(255,255,255,.2)!important}
+.quick-tile svg,.cat-row svg,.cats svg{color:rgba(245,246,248,.76)!important}
+.hero-tag .dot,.hero-tag::before{background:#f5f6f8!important;box-shadow:none!important}
+.cw-bar i,.prog-fill,.progress-bar i{background:#f5f6f8!important;box-shadow:none!important}
+.hero-actions button:first-child,.detail-actions button:first-child{background:#f5f6f8!important;color:#090a0d!important;border:1px solid rgba(255,255,255,.94)!important;box-shadow:0 8px 24px rgba(0,0,0,.45)!important}
+.hero-actions button:first-child svg,.detail-actions button:first-child svg{color:#090a0d!important;fill:#090a0d!important}
 
 
