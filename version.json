@@ -1,7 +1,7 @@
 {
-  "version": "2.2.0",
+  "version": "2.3.0",
   "nativeVersionCode": 220,
-  "notes": "1. 修复 iOS 横屏播放画面比例错位：新增 visualViewport 实时像素锁与旋转重排，补齐适应/铺满切换，横屏选集/换源升级为 Apple TV 风格右侧液态玻璃抽屉\n2. 双端严锁 1920×1080 最低标准：安卓原生 ExoPlayer 接入 DefaultTrackSelector 强制锁定最高码率与 ≥1920×1080 并实时显示解码分辨率；Web/iOS/安卓检测到未满 1920×1080（如 1920×920 / 750 / 720P）自动搜寻同片满血 1920×1080 或 4K 源\n3. 详情页直出精确分辨率标签（区分 1920×1080 与宽银幕裁切）并优化海报铂金微光悬停动效",
+  "notes": "1. Apple TV+ / Netflix 静奢影院视觉重构：移除背景霓虹极光漂浮球与网格，全站切换纯粹深空黑曜石画布与高对比度纯净黑白交互，让海报与电影画面成为唯一主角\n2. 120Hz 克制动效升级：全站统一苹果四次缓出曲线（零弹跳、零花哨光晕），重塑海报景深浮起、细线进度条交互与烟熏玻璃抽屉滑入体验\n3. 降低 iOS/安卓 GPU 与耗电负载，老版本无需重装 APK，弹窗一键热更新即刻生效",
   "apkUrl": "https://github.com/DoDoXo/cinevault/releases/download/latest-apk/CineVault-latest.apk",
   "apkMirrorUrl": "https://yingxia.cc.cd/api/proxy?url=https%3A%2F%2Fgithub.com%2FDoDoXo%2Fcinevault%2Freleases%2Fdownload%2Flatest-apk%2FCineVault-latest.apk"
 }

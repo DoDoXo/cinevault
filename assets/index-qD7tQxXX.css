@@ -144,3 +144,218 @@ html[data-layout="tablet"] .player .player-sheet,html[data-layout="desktop"] .pl
 .poster:hover,.poster:focus-visible{transform:translate3d(0,-4px,0) scale(1.018);border-color:rgba(226,232,244,.34);box-shadow:0 18px 42px rgba(0,0,0,.62),0 0 0 1px rgba(226,232,244,.16)}
 .poster:active{transform:scale(.965)}
 
+/* ==========================================================================
+   v2.3.0 LUMIÈRE Quiet-Luxury Cinema Design System (Apple TV+ / Netflix)
+   Minimalist obsidian canvas, pure monochrome CTAs, restrained 120Hz motion
+   ========================================================================== */
+:root{
+  --bg:#08090c;
+  --bg-deep:#050608;
+  --ink:#f5f6f8;
+  --ink-soft:rgba(245,246,248,.76);
+  --muted:rgba(245,246,248,.48);
+  --stroke:rgba(255,255,255,.09);
+  --stroke-strong:rgba(255,255,255,.18);
+  --ease-cinema:cubic-bezier(.22,1,.36,1);
+  --ease-spring:cubic-bezier(.22,1,.36,1);
+  --radius-lg:20px;
+}
+
+/* 1. Silence noisy neon aurora orbs & grid -> pure cinema obsidian backdrop */
+.ambient{background:radial-gradient(120% 70% at 50% -10%,rgba(255,255,255,.045) 0%,rgba(12,13,18,.92) 48%,#07080b 100%)!important}
+.ambient__orb,.ambient__grid{display:none!important;animation:none!important}
+.ambient__grain{opacity:.025!important}
+
+/* 2. Restrained 120Hz Cinema Motion Language */
+@keyframes pageIn{0%{opacity:0;transform:translate3d(0,6px,0)}100%{opacity:1;transform:translate3d(0,0,0)}}
+@keyframes heroTextIn{0%{opacity:0;transform:translate3d(0,10px,0)}100%{opacity:1;transform:translate3d(0,0,0)}}
+@keyframes heroKenburns{0%{transform:scale(1)}100%{transform:scale(1.035)}}
+@keyframes riseIn{0%{opacity:0;transform:translate3d(0,8px,0)}100%{opacity:1;transform:translate3d(0,0,0)}}
+@keyframes sheetUp{0%{opacity:0;transform:translate3d(0,24px,0)}100%{opacity:1;transform:translate3d(0,0,0)}}
+@keyframes sheetRight{0%{opacity:0;transform:translate3d(28px,0,0)}100%{opacity:1;transform:translate3d(0,0,0)}}
+@keyframes toastIn{0%{opacity:0;transform:translate3d(-50%,8px,0)}100%{opacity:1;transform:translate3d(-50%,0,0)}}
+
+.page{animation:pageIn .24s var(--ease-cinema) both}
+
+/* 3. Editorial Typography & Clean Section Headers */
+.sec-dot{display:none!important}
+.section-head h2{font-size:clamp(17px,2.2vw,21px);font-weight:700;letter-spacing:-.025em;color:#f5f6f8}
+.page-head .eyebrow,.detail-kicker{color:rgba(245,246,248,.46)!important;letter-spacing:.16em;font-weight:600}
+.page-head h1,.topbar .title{letter-spacing:-.03em;font-weight:740;color:#fff}
+.brand__name{letter-spacing:-.02em;font-weight:740;color:#fff}
+.brand__sub{color:rgba(245,246,248,.48);letter-spacing:.12em;text-transform:uppercase;font-size:10.5px}
+
+/* 4. Smoked Obsidian Glass Surfaces (no blue/purple wash) */
+.glass-panel{
+  background:rgba(18,19,24,.78)!important;
+  border:1px solid rgba(255,255,255,.085)!important;
+  -webkit-backdrop-filter:blur(24px) saturate(130%)!important;
+  backdrop-filter:blur(24px) saturate(130%)!important;
+  box-shadow:0 16px 40px rgba(0,0,0,.46),inset 0 1px rgba(255,255,255,.08)!important;
+}
+.quick-tile{
+  background:rgba(255,255,255,.045)!important;
+  border:1px solid rgba(255,255,255,.08)!important;
+  border-radius:16px!important;
+  transition:transform .24s var(--ease-cinema),background .2s ease,border-color .2s ease!important;
+}
+.quick-tile:hover{background:rgba(255,255,255,.085)!important;border-color:rgba(255,255,255,.16)!important;color:#fff!important}
+.quick-tile:active{transform:scale(.97)!important}
+
+/* 5. Apple TV+ / Netflix Monochrome High-Contrast Buttons & Pills */
+.btn{border-radius:12px!important;font-weight:650;letter-spacing:-.01em;transition:transform .2s var(--ease-cinema),background .2s ease,border-color .2s ease,opacity .2s ease!important}
+.btn:active{transform:scale(.97)!important}
+.btn-primary{
+  background:#f5f6f8!important;
+  color:#090a0d!important;
+  border:1px solid rgba(255,255,255,.92)!important;
+  box-shadow:0 6px 20px rgba(0,0,0,.38)!important;
+}
+.btn-primary:hover{background:#ffffff!important;box-shadow:0 10px 28px rgba(0,0,0,.5)!important}
+.btn-ghost,.icon-btn{
+  background:rgba(255,255,255,.075)!important;
+  color:rgba(245,246,248,.88)!important;
+  border:1px solid rgba(255,255,255,.1)!important;
+  box-shadow:none!important;
+}
+.btn-ghost:hover,.icon-btn:hover{background:rgba(255,255,255,.13)!important;border-color:rgba(255,255,255,.18)!important;color:#fff!important}
+
+.chip{
+  background:rgba(255,255,255,.055)!important;
+  border:1px solid rgba(255,255,255,.09)!important;
+  color:rgba(245,246,248,.76)!important;
+  box-shadow:none!important;
+  transition:transform .2s var(--ease-cinema),background .18s ease,color .18s ease,border-color .18s ease!important;
+}
+.chip:hover{background:rgba(255,255,255,.11)!important;color:#fff!important}
+.chip.active{
+  background:#f5f6f8!important;
+  color:#090a0d!important;
+  border-color:#f5f6f8!important;
+  box-shadow:0 4px 14px rgba(0,0,0,.32)!important;
+}
+
+/* 6. Cinema Hero Frame (Seamless Apple TV+ Showcase) */
+.hero__frame{
+  background:#0c0d11!important;
+  border:1px solid rgba(255,255,255,.09)!important;
+  border-radius:22px!important;
+  box-shadow:0 24px 64px rgba(0,0,0,.62)!important;
+}
+.hero-bg img{opacity:.76!important;animation:heroKenburns 28s ease-in-out infinite alternate!important}
+.hero-shade{
+  background:
+    linear-gradient(180deg,rgba(8,9,12,.06) 0%,rgba(8,9,12,.18) 38%,rgba(8,9,12,.86) 80%,#08090c 100%),
+    linear-gradient(90deg,rgba(8,9,12,.84) 0%,rgba(8,9,12,.38) 46%,transparent 82%)!important;
+}
+.hero-copy{animation:heroTextIn .36s var(--ease-cinema) both!important}
+.hero-tag{
+  background:rgba(255,255,255,.12)!important;
+  border:1px solid rgba(255,255,255,.14)!important;
+  color:rgba(255,255,255,.92)!important;
+  font-weight:600!important;
+}
+
+/* 7. Architectural Movie Posters & Focus Elevation */
+.poster{
+  background:#14151a!important;
+  border:1px solid rgba(255,255,255,.07)!important;
+  border-radius:12px!important;
+  box-shadow:0 10px 26px rgba(0,0,0,.46)!important;
+  transition:transform .28s var(--ease-cinema),box-shadow .28s var(--ease-cinema),border-color .22s ease!important;
+}
+.poster:hover,.poster:focus-visible{
+  transform:translate3d(0,-3px,0) scale(1.028)!important;
+  border-color:rgba(255,255,255,.32)!important;
+  box-shadow:0 20px 44px rgba(0,0,0,.68),0 0 0 1px rgba(255,255,255,.14)!important;
+}
+.poster:active{transform:scale(.97)!important}
+.poster .remark{
+  background:rgba(8,9,12,.76)!important;
+  border:1px solid rgba(255,255,255,.12)!important;
+  border-radius:6px!important;
+  font-weight:600!important;
+}
+.detail-poster{
+  border-radius:16px!important;
+  border:1px solid rgba(255,255,255,.1)!important;
+  box-shadow:0 22px 54px rgba(0,0,0,.72)!important;
+}
+
+/* 8. Detail Lines, Sources & Episodes (Crisp Editorial Cards) */
+.line-card{
+  background:rgba(255,255,255,.04)!important;
+  border:1px solid rgba(255,255,255,.085)!important;
+  border-radius:14px!important;
+  transition:transform .2s var(--ease-cinema),background .18s ease,border-color .18s ease!important;
+}
+.line-card:hover{background:rgba(255,255,255,.075)!important;border-color:rgba(255,255,255,.18)!important}
+.line-card.active{
+  background:rgba(255,255,255,.11)!important;
+  border-color:rgba(255,255,255,.36)!important;
+  box-shadow:0 8px 24px rgba(0,0,0,.34)!important;
+}
+.ep-btn{
+  background:rgba(255,255,255,.05)!important;
+  border:1px solid rgba(255,255,255,.08)!important;
+  border-radius:10px!important;
+  transition:transform .18s var(--ease-cinema),background .18s ease,color .18s ease,border-color .18s ease!important;
+}
+.ep-btn:hover{background:rgba(255,255,255,.11)!important;color:#fff!important}
+.ep-btn.active{
+  background:#f5f6f8!important;
+  color:#090a0d!important;
+  border-color:#f5f6f8!important;
+  box-shadow:0 4px 14px rgba(0,0,0,.32)!important;
+}
+
+/* 9. Navigation Dock & Side Rail (Apple TV+ Smoked Glass) */
+.dock__inner,.dock--rail{
+  background:rgba(15,16,20,.84)!important;
+  border:1px solid rgba(255,255,255,.1)!important;
+  -webkit-backdrop-filter:blur(28px) saturate(140%)!important;
+  backdrop-filter:blur(28px) saturate(140%)!important;
+  box-shadow:0 18px 48px rgba(0,0,0,.64),inset 0 1px rgba(255,255,255,.09)!important;
+}
+.dock__lens{
+  background:rgba(255,255,255,.11)!important;
+  border:1px solid rgba(255,255,255,.12)!important;
+  box-shadow:none!important;
+  transition:transform .24s var(--ease-cinema)!important;
+}
+.dock-item{color:rgba(245,246,248,.48)!important}
+.dock-item:hover{color:rgba(245,246,248,.82)!important}
+.dock-item.active{color:#fff!important}
+.dock-item.active .dock-icon{filter:none!important;color:#fff!important}
+
+/* 10. Switches, Inputs & Update Modal */
+.switch{background:rgba(255,255,255,.16)!important;border:1px solid rgba(255,255,255,.12)!important;box-shadow:none!important}
+.switch:after{transition:transform .24s var(--ease-cinema),background .2s ease!important}
+.switch.on{background:#f2f4f8!important;border-color:#f2f4f8!important;box-shadow:none!important}
+.switch.on:after{background:#090a0d!important}
+.input,.textarea,select.input{background:rgba(255,255,255,.05)!important;border:1px solid rgba(255,255,255,.1)!important;border-radius:12px!important}
+.input:focus,.textarea:focus,select.input:focus{border-color:rgba(255,255,255,.34)!important;box-shadow:0 0 0 3px rgba(255,255,255,.08)!important}
+.cv-upd-card{
+  background:rgba(16,17,22,.94)!important;
+  border:1px solid rgba(255,255,255,.14)!important;
+  box-shadow:0 28px 80px rgba(0,0,0,.82)!important;
+}
+.cv-upd-badge{background:rgba(255,255,255,.14)!important;color:#f5f6f8!important;border:1px solid rgba(255,255,255,.14)}
+.cv-upd-bar i{background:#f5f6f8!important}
+
+/* 11. Player Cinema HUD (Apple TV+ Hairline Scrub Bar & Monochrome Controls) */
+.player .top,.player .bottom{transition:opacity .22s var(--ease-cinema),transform .24s var(--ease-cinema)!important}
+.player .top.hide{transform:translate3d(0,-4px,0)!important}
+.player .bottom.hide{transform:translate3d(0,5px,0)!important}
+.player .seek .track{height:3px!important;background:rgba(255,255,255,.24)!important;transition:height .18s ease}
+.player .seek:hover .track,.player .seek:active .track{height:5px!important}
+.player .seek .buf{background:rgba(255,255,255,.38)!important}
+.player .seek .fill{background:#ffffff!important;box-shadow:none!important}
+.player .seek .knob{width:12px!important;height:12px!important;background:#fff!important;box-shadow:0 2px 8px rgba(0,0,0,.7)!important}
+.player .pbtn{background:rgba(255,255,255,.1)!important;border:1px solid rgba(255,255,255,.12)!important;color:rgba(255,255,255,.92)!important;box-shadow:none!important}
+.player .pbtn.primary{background:#f5f6f8!important;color:#090a0d!important;border-color:#f5f6f8!important;box-shadow:0 6px 20px rgba(0,0,0,.45)!important}
+.player .pbtn.on{background:rgba(255,255,255,.22)!important;border-color:rgba(255,255,255,.36)!important;color:#fff!important}
+.player .upscale-pill{background:rgba(255,255,255,.14)!important;border:1px solid rgba(255,255,255,.22)!important;color:#fff!important}
+.player .player-sheet{background:rgba(14,15,20,.92)!important;border:1px solid rgba(255,255,255,.12)!important;box-shadow:0 -20px 60px rgba(0,0,0,.78)!important}
+
+
