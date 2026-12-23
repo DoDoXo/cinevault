@@ -139,7 +139,7 @@ public class NativePlayerActivity extends AppCompatActivity {
                 .setForceHighestSupportedBitrate(true)
                 .setMaxVideoSize(3840, 2160)
                 .setMinVideoSize(1920, 1080)
-                .setViewportSizeToMax()
+                .clearViewportSizeConstraints()
                 .setExceedVideoConstraintsIfNecessary(true)
                 .build()
         );
