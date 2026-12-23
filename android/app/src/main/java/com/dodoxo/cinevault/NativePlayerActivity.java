@@ -19,10 +19,12 @@ import androidx.media3.common.MediaItem;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.PlaybackParameters;
 import androidx.media3.common.Player;
+import androidx.media3.common.VideoSize;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.okhttp.OkHttpDataSource;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
 import androidx.media3.ui.AspectRatioFrameLayout;
 import androidx.media3.ui.PlayerView;
 import java.util.HashMap;
@@ -131,11 +133,35 @@ public class NativePlayerActivity extends AppCompatActivity {
         OkHttpDataSource.Factory httpFactory = new OkHttpDataSource.Factory(client)
             .setDefaultRequestProperties(headers);
 
+        DefaultTrackSelector trackSelector = new DefaultTrackSelector(this);
+        trackSelector.setParameters(
+            trackSelector.buildUponParameters()
+                .setForceHighestSupportedBitrate(true)
+                .setMaxVideoSize(3840, 2160)
+                .setMinVideoSize(1920, 1080)
+                .setViewportSizeToMax()
+                .setExceedVideoConstraintsIfNecessary(true)
+                .build()
+        );
+
+        final String baseTitle = (title != null && !title.isEmpty()) ? title : "幕境";
+
         player = new ExoPlayer.Builder(this)
+            .setTrackSelector(trackSelector)
             .setMediaSourceFactory(new DefaultMediaSourceFactory(this).setDataSourceFactory(httpFactory))
             .build();
 
         player.addListener(new Player.Listener() {
+            @Override
+            public void onVideoSizeChanged(VideoSize videoSize) {
+                if (videoSize.width > 0 && videoSize.height > 0 && titleView != null) {
+                    String tag = (videoSize.width >= 3800 || videoSize.height >= 2100) ? "4K"
+                        : (videoSize.width >= 1900 && videoSize.height >= 1060) ? "真1080P"
+                        : (videoSize.width >= 1900) ? "宽银幕1080P" : (videoSize.height + "P");
+                    titleView.setText(baseTitle + " · " + tag + " (" + videoSize.width + "×" + videoSize.height + ")");
+                }
+            }
+
             @Override
             public void onPlaybackStateChanged(int playbackState) {
                 if (playbackState == Player.STATE_ENDED) {

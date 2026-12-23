@@ -48,11 +48,13 @@ for(const line of lines){
   const rm=/RESOLUTION\s*=\s*(\d{3,4})\s*[x×]\s*(\d{3,4})/i.exec(line);
   const bm=/(?:AVERAGE-)?BANDWIDTH\s*=\s*(\d+)/i.exec(line);
   const wPx=rm?Number(rm[1]):0,hPx=rm?Number(rm[2]):0,bw=bm?Number(bm[1]):0;
-  const sc=Math.max(wPx,hPx)*1e6+bw;
+  const full1080=(wPx>=1900&&hPx>=1060)||(hPx>=1900&&wPx>=1060),is4k=(wPx>=3800&&hPx>=2100)||(hPx>=3800&&wPx>=2100);
+  const sc=(is4k?4e12:full1080?2e12:0)+(wPx*hPx)*1e3+Math.max(wPx,hPx)*1e5+(bw>=100000?bw:0);
   if(sc>bestScore){bestScore=sc;best={w:wPx,h:hPx,bw,line}}}
 if(best){
   const label=best.w>0?S(best.w,best.h):null;
   const specs=parseSpecs(best.line+" "+n);
+  if(best.w>0&&best.h>0){const dim=`${best.w}×${best.h}`;if(!specs.includes(dim))specs.unshift(dim)}
   const validBw=best.bw>=100000?best.bw:0;
   const mbps=validBw>0?`${(validBw/1e6).toFixed(1)}M`:"";
   if(label||specs.length||mbps){

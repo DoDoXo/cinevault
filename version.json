@@ -1,7 +1,7 @@
 {
-  "version": "2.1.0",
-  "nativeVersionCode": 200,
-  "notes": "1. iOS 画质铁锁升级：自动递归解析 M3U8 最高 ≥1080P/4K 子流并直交 iOS 硬件 AVPlayer 播放，从根源杜绝 iOS 自动降清；多音轨/4K 流启用 iOS 专属 28MB 内存防驱逐锁档\n2. 新增实时分辨率守卫（onResize + 自动换高清源）：检测到当前线路低于 1080P 时自动切换同片更高清线路或片源；默认 1:1 原比例无裁切不拉糊\n3. 极简瘦身：移除直播、AI 找片、隐私空间、漫威时间线等冗余功能，导航栏精简为 4 格（首页 · 搜索 · 片库 · 我的）",
+  "version": "2.2.0",
+  "nativeVersionCode": 220,
+  "notes": "1. 修复 iOS 横屏播放画面比例错位：新增 visualViewport 实时像素锁与旋转重排，补齐适应/铺满切换，横屏选集/换源升级为 Apple TV 风格右侧液态玻璃抽屉\n2. 双端严锁 1920×1080 最低标准：安卓原生 ExoPlayer 接入 DefaultTrackSelector 强制锁定最高码率与 ≥1920×1080 并实时显示解码分辨率；Web/iOS/安卓检测到未满 1920×1080（如 1920×920 / 750 / 720P）自动搜寻同片满血 1920×1080 或 4K 源\n3. 详情页直出精确分辨率标签（区分 1920×1080 与宽银幕裁切）并优化海报铂金微光悬停动效",
   "apkUrl": "https://github.com/DoDoXo/cinevault/releases/download/latest-apk/CineVault-latest.apk",
   "apkMirrorUrl": "https://yingxia.cc.cd/api/proxy?url=https%3A%2F%2Fgithub.com%2FDoDoXo%2Fcinevault%2Freleases%2Fdownload%2Flatest-apk%2FCineVault-latest.apk"
 }
