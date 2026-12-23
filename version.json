@@ -1,7 +1,7 @@
 {
-  "version": "1.7.2",
+  "version": "1.7.3",
   "nativeVersionCode": 170,
-  "notes": "1. 彻底清除全部 18 个低码率/裁剪模糊采集源（茅台、非凡、量子、暴风、光速、红牛、新浪、无尽、电影天堂等）\n2. 仅保留 7 个实测 ≥1080P/4K 高码率精品源（看剧AI 4K原画、魔都4K、360、索尼、爱坤、最大、牛牛），老用户自动迁移并保留自定义源\n3. 净化看剧 AI 内部线路列表，彻底屏蔽低码率第三方兜底线路，避免选源踩坑",
+  "notes": "1. 优化安卓 App 内直接下载安装 APK 体验：优先国内高速镜像秒启进度条，实时显示百分比与已下载 MB，读完自动弹系统安装界面\n2. 优化首次开启「允许安装未知来源应用」权限后的引导提示，一键继续下载\n3. 「我的 → 检查更新」接入真实版本检测，支持手动拉起带进度条的更新弹窗",
   "apkUrl": "https://github.com/DoDoXo/cinevault/releases/download/latest-apk/CineVault-latest.apk",
   "apkMirrorUrl": "https://cinevault-app.pages.dev/api/proxy?url=https%3A%2F%2Fgithub.com%2FDoDoXo%2Fcinevault%2Freleases%2Fdownload%2Flatest-apk%2FCineVault-latest.apk"
 }
