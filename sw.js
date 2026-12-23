@@ -1,5 +1,5 @@
 /* 影匣 PWA Service Worker：外壳支持云端热更新与离线兜底，采集接口走网络 */
-const CACHE = 'cinevault-shell-v35'
+const CACHE = 'cinevault-shell-v36'
 const SHELL = ['./', './index.html', './manifest.webmanifest', './assets/kanju-C7v9K2mP.js', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png']
 
 self.addEventListener('install', (event) => {

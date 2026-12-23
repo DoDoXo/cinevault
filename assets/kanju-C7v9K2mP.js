@@ -515,8 +515,8 @@ async function resolveTicket(ticket) {
   let url = String(res?.url || res?.line?.url || res?.stream?.url || res?.data?.url || "").trim();
   if (!/^https?:\/\//i.test(url)) throw new Error("看剧AI 未返回有效的视频地址");
   const isHls = res?.url_kind === "hls" || /\.m3u8(\?|#|$)/i.test(url) || /\/m3u8\//i.test(url);
-  if (!isHls && !isNative() && !isDesktop()) {
-    // Disguised MP4 (e.g. bytevod-lv2 returning image/jpeg) needs proper video/mp4 Content-Type for iOS Safari
+  if (!isHls && !isDesktop()) {
+    // Disguised MP4 (e.g. bytevod-lv2 returning image/jpeg) needs proper video/mp4 Content-Type for iOS Safari & Android WebView
     const px = getEffectiveProxy();
     url = px.includes("{url}") ? `${px.split("?")[0]}?mime=mp4&url=${encodeURIComponent(url)}` : url;
   }
