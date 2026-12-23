@@ -224,30 +224,69 @@ function captureSessionCookie(headers) {
   if (val) sessionCookie = `ai_movie_session=${val}`;
 }
 
+let capHttpUnavailable = false;
+
 async function kanjuRequest(method, pathQuery, body, timeoutMs = 8000) {
   const upperMethod = method.toUpperCase();
   const hasBody = body !== undefined;
   const headers = buildSignedHeaders(upperMethod, pathQuery, hasBody);
 
-  if (isNative() && window.Capacitor?.Plugins?.CapacitorHttp?.request) {
+  if (isNative()) {
     const nativeHeaders = { ...headers, Origin: KANJU_BASE, Referer: KANJU_BASE + "/", "User-Agent": BROWSER_UA };
     if (sessionCookie) nativeHeaders.Cookie = sessionCookie;
-    const res = await window.Capacitor.Plugins.CapacitorHttp.request({
-      method: upperMethod,
-      url: KANJU_BASE + pathQuery,
-      headers: nativeHeaders,
-      data: body,
-      connectTimeout: timeoutMs,
-      readTimeout: timeoutMs
-    });
-    captureSessionCookie(res.headers);
-    const data = typeof res.data === "string" ? JSON.parse(res.data) : res.data;
-    if (res.status === 429) {
-      cooldownUntil = Date.now() + Number(data?.error?.retry_after_ms || 10000);
-      throw new Error("看剧AI 请求过快，请 10 秒后再试");
+
+    const nu = window.Capacitor?.Plugins?.NativeUi;
+    if (typeof nu?.httpRequest === "function") {
+      try {
+        const res = await nu.httpRequest({
+          method: upperMethod,
+          url: KANJU_BASE + pathQuery,
+          headers: nativeHeaders,
+          data: hasBody ? (typeof body === "string" ? body : JSON.stringify(body)) : undefined,
+          timeout: timeoutMs
+        });
+        captureSessionCookie(res.headers);
+        const data = typeof res.data === "string" ? JSON.parse(res.data) : res.data;
+        if (res.status === 429) {
+          cooldownUntil = Date.now() + Number(data?.error?.retry_after_ms || 10000);
+          throw new Error("看剧AI 请求过快，请 10 秒后再试");
+        }
+        if (res.status >= 400) throw new Error(data?.error?.message || `HTTP ${res.status}`);
+        return data;
+      } catch (err) {
+        if (!/not implemented|unimplemented/i.test(String(err?.message || ""))) throw err;
+      }
     }
-    if (res.status >= 400) throw new Error(data?.error?.message || `HTTP ${res.status}`);
-    return data;
+
+    const ch = !capHttpUnavailable && window.Capacitor?.isPluginAvailable?.("CapacitorHttp") !== false
+      ? window.Capacitor?.Plugins?.CapacitorHttp
+      : null;
+    if (ch?.request) {
+      try {
+        const res = await ch.request({
+          method: upperMethod,
+          url: KANJU_BASE + pathQuery,
+          headers: nativeHeaders,
+          data: body,
+          connectTimeout: timeoutMs,
+          readTimeout: timeoutMs
+        });
+        captureSessionCookie(res.headers);
+        const data = typeof res.data === "string" ? JSON.parse(res.data) : res.data;
+        if (res.status === 429) {
+          cooldownUntil = Date.now() + Number(data?.error?.retry_after_ms || 10000);
+          throw new Error("看剧AI 请求过快，请 10 秒后再试");
+        }
+        if (res.status >= 400) throw new Error(data?.error?.message || `HTTP ${res.status}`);
+        return data;
+      } catch (err) {
+        if (/not implemented|unimplemented/i.test(String(err?.message || ""))) {
+          capHttpUnavailable = true;
+        } else {
+          throw err;
+        }
+      }
+    }
   }
 
   const reqHeaders = { ...headers };

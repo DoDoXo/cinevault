@@ -1,5 +1,5 @@
 /* 影匣 PWA Service Worker：外壳支持云端热更新与离线兜底，采集接口走网络 */
-const CACHE = 'cinevault-shell-v34'
+const CACHE = 'cinevault-shell-v35'
 const SHELL = ['./', './index.html', './manifest.webmanifest', './assets/kanju-C7v9K2mP.js', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png']
 
 self.addEventListener('install', (event) => {
@@ -36,6 +36,12 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return
   const url = new URL(req.url)
   if (url.origin !== self.location.origin) return // 采集站 / 图片 / 视频走网络
+
+  // 版本清单永远实时请求，不走离线缓存
+  if (/\/version\.json$/i.test(url.pathname)) {
+    event.respondWith(fetch(req.url, { cache: 'no-store', credentials: 'same-origin' }))
+    return
+  }
 
   // 页面导航：网络优先并绕过浏览器 HTTP 缓存，离线时回退缓存的 index.html
   if (req.mode === 'navigate') {

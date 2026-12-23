@@ -11,6 +11,7 @@ const items = [
   "index.html",
   "offline.html",
   "manifest.webmanifest",
+  "version.json",
   "sw.js",
   "assets",
   "icons"

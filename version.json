@@ -1,0 +1,7 @@
+{
+  "version": "1.7.0",
+  "nativeVersionCode": 170,
+  "notes": "1. 修复安卓端 CapacitorHttp 兼容报错，内置 OkHttp 原生请求与热更新降级兜底\n2. 新增启动自动检测更新弹窗，安卓支持应用内直接下载并拉起安装新版 APK\n3. 实测提升剧集高码率 ≥1080P 源排序（如魔都 3.5M 1080P），优化 iOS 超分画质锐化体验",
+  "apkUrl": "https://github.com/DoDoXo/cinevault/releases/download/latest-apk/CineVault-latest.apk",
+  "apkMirrorUrl": "https://cinevault-app.pages.dev/api/proxy?url=https%3A%2F%2Fgithub.com%2FDoDoXo%2Fcinevault%2Freleases%2Fdownload%2Flatest-apk%2FCineVault-latest.apk"
+}

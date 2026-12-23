@@ -1,26 +1,45 @@
 package com.dodoxo.cinevault;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
+import android.content.pm.PackageInfo;
+import android.net.Uri;
 import android.os.Build;
+import android.provider.Settings;
 import android.view.Window;
 import android.view.WindowManager;
 import androidx.activity.result.ActivityResult;
+import androidx.core.content.FileProvider;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.util.Iterator;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import okhttp3.MediaType;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.RequestBody;
+import okhttp3.Response;
 import org.json.JSONObject;
 
 @CapacitorPlugin(name = "NativeUi")
 public class NativeUiPlugin extends Plugin {
+    private static final ExecutorService IO_EXEC = Executors.newCachedThreadPool();
 
     @PluginMethod
     public void setOrientation(PluginCall call) {
@@ -158,5 +177,174 @@ public class NativeUiPlugin extends Plugin {
             out.put("completed", false);
         }
         call.resolve(out);
+    }
+
+    @PluginMethod
+    public void getAppInfo(PluginCall call) {
+        Context ctx = getContext();
+        JSObject out = new JSObject();
+        try {
+            PackageInfo info = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0);
+            long code = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P ? info.getLongVersionCode() : info.versionCode;
+            out.put("versionName", info.versionName != null ? info.versionName : "1.7.0");
+            out.put("versionCode", code);
+            out.put("packageName", ctx.getPackageName());
+            call.resolve(out);
+        } catch (Exception e) {
+            out.put("versionName", "1.7.0");
+            out.put("versionCode", 170);
+            out.put("packageName", ctx.getPackageName());
+            call.resolve(out);
+        }
+    }
+
+    @PluginMethod
+    public void httpRequest(PluginCall call) {
+        final String url = call.getString("url", "");
+        final String method = call.getString("method", "GET").toUpperCase();
+        final JSObject headersObj = call.getObject("headers");
+        final String bodyStr = call.getString("data", null);
+        final int timeoutMs = Math.max(2000, Math.min(30000, call.getInt("timeout", 10000)));
+        if (url == null || url.isEmpty()) {
+            call.reject("Missing URL");
+            return;
+        }
+        IO_EXEC.execute(() -> {
+            try {
+                OkHttpClient client = new OkHttpClient.Builder()
+                    .connectTimeout(timeoutMs, TimeUnit.MILLISECONDS)
+                    .readTimeout(timeoutMs, TimeUnit.MILLISECONDS)
+                    .followRedirects(true)
+                    .followSslRedirects(true)
+                    .build();
+                Request.Builder rb = new Request.Builder().url(url);
+                String contentType = "application/json; charset=utf-8";
+                if (headersObj != null) {
+                    Iterator<String> keys = headersObj.keys();
+                    while (keys.hasNext()) {
+                        String k = keys.next();
+                        String v = headersObj.getString(k);
+                        if (v != null) {
+                            rb.header(k, v);
+                            if ("content-type".equalsIgnoreCase(k)) contentType = v;
+                        }
+                    }
+                }
+                if ("GET".equals(method) || "HEAD".equals(method)) {
+                    rb.method(method, null);
+                } else {
+                    String payload = bodyStr != null ? bodyStr : "{}";
+                    rb.method(method, RequestBody.create(payload, MediaType.parse(contentType)));
+                }
+                try (Response resp = client.newCall(rb.build()).execute()) {
+                    JSObject resHeaders = new JSObject();
+                    for (String name : resp.headers().names()) {
+                        resHeaders.put(name.toLowerCase(), resp.header(name));
+                    }
+                    List<String> cookies = resp.headers("Set-Cookie");
+                    if (cookies != null && !cookies.isEmpty()) {
+                        resHeaders.put("x-cv-set-cookie", String.join("; ", cookies));
+                    }
+                    String txt = resp.body() != null ? resp.body().string() : "";
+                    JSObject out = new JSObject();
+                    out.put("status", resp.code());
+                    out.put("data", txt);
+                    out.put("headers", resHeaders);
+                    call.resolve(out);
+                }
+            } catch (Exception e) {
+                call.reject(e.getMessage() != null ? e.getMessage() : "Network error");
+            }
+        });
+    }
+
+    @PluginMethod
+    public void downloadAndInstallApk(PluginCall call) {
+        final Context ctx = getContext();
+        final Activity activity = getActivity();
+        if (ctx == null || activity == null) {
+            call.reject("Activity unavailable");
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !ctx.getPackageManager().canRequestPackageInstalls()) {
+            try {
+                Intent permIntent = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + ctx.getPackageName()));
+                permIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                activity.startActivity(permIntent);
+            } catch (Exception ignored) {}
+            call.reject("NEED_INSTALL_PERMISSION");
+            return;
+        }
+        final JSArray arr = call.getArray("urls");
+        if (arr == null || arr.length() == 0) {
+            call.reject("Missing APK download URLs");
+            return;
+        }
+        IO_EXEC.execute(() -> {
+            Exception lastErr = null;
+            OkHttpClient client = new OkHttpClient.Builder()
+                .connectTimeout(15000, TimeUnit.MILLISECONDS)
+                .readTimeout(60000, TimeUnit.MILLISECONDS)
+                .followRedirects(true)
+                .followSslRedirects(true)
+                .build();
+            File dir = new File(ctx.getCacheDir(), "updates");
+            if (!dir.exists()) dir.mkdirs();
+            File apkFile = new File(dir, "CineVault-update.apk");
+            for (int i = 0; i < arr.length(); i++) {
+                String dlUrl = arr.optString(i, "");
+                if (dlUrl == null || !dlUrl.startsWith("http")) continue;
+                try {
+                    Request req = new Request.Builder()
+                        .url(dlUrl)
+                        .header("User-Agent", "CineVault-Android-Updater/1.7")
+                        .build();
+                    try (Response resp = client.newCall(req).execute()) {
+                        if (!resp.isSuccessful() || resp.body() == null) {
+                            lastErr = new Exception("HTTP " + resp.code());
+                            continue;
+                        }
+                        long total = resp.body().contentLength();
+                        long downloaded = 0L;
+                        int lastPct = -1;
+                        try (InputStream in = resp.body().byteStream();
+                             FileOutputStream fos = new FileOutputStream(apkFile, false)) {
+                            byte[] buf = new byte[16384];
+                            int read;
+                            while ((read = in.read(buf)) != -1) {
+                                fos.write(buf, 0, read);
+                                downloaded += read;
+                                int pct = total > 0 ? (int) Math.min(100, (downloaded * 100L) / total) : -1;
+                                if (pct != lastPct || (downloaded % 262144L) < 16384L) {
+                                    lastPct = pct;
+                                    JSObject ev = new JSObject();
+                                    ev.put("progress", pct);
+                                    ev.put("downloaded", downloaded);
+                                    ev.put("total", total);
+                                    notifyListeners("apkDownloadProgress", ev);
+                                }
+                            }
+                        }
+                        if (apkFile.length() < 100000L) {
+                            lastErr = new Exception("安装包不完整");
+                            continue;
+                        }
+                        Uri apkUri = FileProvider.getUriForFile(ctx, ctx.getPackageName() + ".fileprovider", apkFile);
+                        Intent install = new Intent(Intent.ACTION_VIEW);
+                        install.setDataAndType(apkUri, "application/vnd.android.package-archive");
+                        install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                        activity.runOnUiThread(() -> activity.startActivity(install));
+                        JSObject done = new JSObject();
+                        done.put("installed", true);
+                        done.put("size", apkFile.length());
+                        call.resolve(done);
+                        return;
+                    }
+                } catch (Exception e) {
+                    lastErr = e;
+                }
+            }
+            call.reject(lastErr != null && lastErr.getMessage() != null ? lastErr.getMessage() : "APK 下载失败");
+        });
     }
 }
