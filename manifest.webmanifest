@@ -1,7 +1,7 @@
 {
   "name": "幕境 LUMIÈRE",
   "short_name": "幕境",
-  "description": "私人巨幕影院 · 高码率 4K/1080P 聚合观影、弹幕、直播与 NAS 播放器",
+  "description": "私人巨幕影院 · 高码率 4K/1080P 聚合观影、弹幕、本地与 NAS 播放器",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

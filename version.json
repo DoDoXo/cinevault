@@ -1,7 +1,7 @@
 {
-  "version": "2.0.0",
+  "version": "2.1.0",
   "nativeVersionCode": 200,
-  "notes": "1. 全新品牌升级「幕境 LUMIÈRE」：全新黑曜石液态银白光学棱镜高定图标与静奢影院视觉\n2. 修复关键缓存缺陷：Service Worker 彻底放行同源 /api/proxy 通道，避免片源列表与流媒体分片误入离线缓存\n3. 全链路默认代理升级至专属域名 yingxia.cc.cd，修复离线重连页旧地址与安卓全屏播放器返回状态栏残留",
+  "notes": "1. iOS 画质铁锁升级：自动递归解析 M3U8 最高 ≥1080P/4K 子流并直交 iOS 硬件 AVPlayer 播放，从根源杜绝 iOS 自动降清；多音轨/4K 流启用 iOS 专属 28MB 内存防驱逐锁档\n2. 新增实时分辨率守卫（onResize + 自动换高清源）：检测到当前线路低于 1080P 时自动切换同片更高清线路或片源；默认 1:1 原比例无裁切不拉糊\n3. 极简瘦身：移除直播、AI 找片、隐私空间、漫威时间线等冗余功能，导航栏精简为 4 格（首页 · 搜索 · 片库 · 我的）",
   "apkUrl": "https://github.com/DoDoXo/cinevault/releases/download/latest-apk/CineVault-latest.apk",
   "apkMirrorUrl": "https://yingxia.cc.cd/api/proxy?url=https%3A%2F%2Fgithub.com%2FDoDoXo%2Fcinevault%2Freleases%2Fdownload%2Flatest-apk%2FCineVault-latest.apk"
 }
