@@ -362,10 +362,22 @@ html[data-layout="tablet"] .player .player-sheet,html[data-layout="desktop"] .pl
 .slider::-moz-range-thumb{background:#f5f6f8!important;border:2px solid #090a0d!important;box-shadow:0 2px 8px rgba(0,0,0,.6)!important}
 .cat-pill svg,.cat-chip svg{color:rgba(245,246,248,.78)!important}
 .badge.accent,.tag.accent,.pill.accent{background:rgba(255,255,255,.14)!important;color:#f5f6f8!important;border-color:rgba(255,255,255,.2)!important}
-.quick-tile svg,.cat-row svg,.cats svg{color:rgba(245,246,248,.76)!important}
-.hero-tag .dot,.hero-tag::before{background:#f5f6f8!important;box-shadow:none!important}
+.quick-tile svg,.cat-row svg,.cats svg,.chip svg,.cat-pill svg,.cat-btn svg{color:rgba(245,246,248,.78)!important}
+.pulse-dot,.hero-tag .dot,.hero-tag::before{background:#f5f6f8!important;box-shadow:none!important}
 .cw-bar i,.prog-fill,.progress-bar i{background:#f5f6f8!important;box-shadow:none!important}
-.hero-actions button:first-child,.detail-actions button:first-child{background:#f5f6f8!important;color:#090a0d!important;border:1px solid rgba(255,255,255,.94)!important;box-shadow:0 8px 24px rgba(0,0,0,.45)!important}
-.hero-actions button:first-child svg,.detail-actions button:first-child svg{color:#090a0d!important;fill:#090a0d!important}
+html{--accent:#e8ecf4!important;--accent-rgb:232,236,244!important}
+.hero-actions>:first-child,.hero-actions button:first-of-type,.detail-actions>:first-child,.detail-actions button:first-of-type,button[class*="f5f6f8"],button[class*="accent-rgb"]{
+  background:#f5f6f8!important;
+  color:#090a0d!important;
+  border:1px solid rgba(255,255,255,.94)!important;
+  box-shadow:0 8px 24px rgba(0,0,0,.45)!important;
+}
+.hero-actions>:first-child *,.detail-actions>:first-child *,button[class*="f5f6f8"] *,button[class*="accent-rgb"] *{
+  color:#090a0d!important;
+}
+.hero-actions>:first-child:hover,.detail-actions>:first-child:hover{background:#ffffff!important}
+.alt-item.active,.alt-card.active{border-color:rgba(255,255,255,.32)!important;background:rgba(255,255,255,.09)!important}
+.alt-avatar,.site-avatar{background:rgba(255,255,255,.1)!important;color:#f5f6f8!important;border:1px solid rgba(255,255,255,.14)!important}
+.tag-rec,.rec-badge,.line-badge{background:rgba(255,255,255,.14)!important;color:#f5f6f8!important;border-color:rgba(255,255,255,.18)!important}
 
 
