@@ -7,13 +7,11 @@
     "cleartext": false,
     "errorPath": "offline.html",
     "allowNavigation": [
-      "yingxia.cc.cd",
-      "cinevault-app.pages.dev",
-      "dodoxo.github.io"
+      "yingxia.cc.cd"
     ]
   },
   "android": {
-    "allowMixedContent": true,
+    "allowMixedContent": false,
     "backgroundColor": "#07090F"
   },
   "plugins": {
@@ -21,7 +19,7 @@
       "enabled": true
     },
     "CapacitorCookies": {
-      "enabled": true
+      "enabled": false
     }
   }
 }

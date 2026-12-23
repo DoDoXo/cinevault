@@ -15,6 +15,8 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
+import androidx.media3.common.AudioAttributes;
+import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.PlaybackParameters;
@@ -51,6 +53,7 @@ public class NativePlayerActivity extends AppCompatActivity {
     private int speedIdx = 0;
     private boolean fillMode = false;
     private boolean playbackCompleted = false;
+    private boolean resumeOnForeground = false;
     private long lastPosMs = 0L;
     private long lastDurMs = 0L;
 
@@ -150,12 +153,21 @@ public class NativePlayerActivity extends AppCompatActivity {
             .setTrackSelector(trackSelector)
             .setMediaSourceFactory(new DefaultMediaSourceFactory(this).setDataSourceFactory(httpFactory))
             .build();
+        player.setAudioAttributes(
+            new AudioAttributes.Builder()
+                .setUsage(C.USAGE_MEDIA)
+                .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+                .build(),
+            true
+        );
+        player.setHandleAudioBecomingNoisy(true);
 
         player.addListener(new Player.Listener() {
             @Override
             public void onVideoSizeChanged(VideoSize videoSize) {
                 if (videoSize.width > 0 && videoSize.height > 0 && titleView != null) {
                     String tag = (videoSize.width >= 3800 || videoSize.height >= 2100) ? "4K"
+                        : (videoSize.width >= 2500 || videoSize.height >= 1400) ? "2K"
                         : (videoSize.width >= 1900 && videoSize.height >= 1060) ? "真1080P"
                         : (videoSize.width >= 1900) ? "宽银幕1080P" : (videoSize.height + "P");
                     titleView.setText(baseTitle + " · " + tag + " (" + videoSize.width + "×" + videoSize.height + ")");
@@ -244,9 +256,19 @@ public class NativePlayerActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        if (resumeOnForeground && player != null) {
+            player.play();
+        }
+        resumeOnForeground = false;
+    }
+
+    @Override
     protected void onPause() {
         super.onPause();
         if (player != null) {
+            resumeOnForeground = player.getPlayWhenReady() && player.getPlaybackState() != Player.STATE_ENDED;
             long pos = player.getCurrentPosition();
             if (pos > 0) lastPosMs = pos;
             long dur = player.getDuration();

@@ -1,7 +1,7 @@
 {
-  "version": "2.3.0",
-  "nativeVersionCode": 220,
-  "notes": "1. Apple TV+ / Netflix 静奢影院视觉重构：移除背景霓虹极光漂浮球与网格，全站切换纯粹深空黑曜石画布与高对比度纯净黑白交互，让海报与电影画面成为唯一主角\n2. 120Hz 克制动效升级：全站统一苹果四次缓出曲线（零弹跳、零花哨光晕），重塑海报景深浮起、细线进度条交互与烟熏玻璃抽屉滑入体验\n3. 降低 iOS/安卓 GPU 与耗电负载，老版本无需重装 APK，弹窗一键热更新即刻生效",
+  "version": "2.3.1",
+  "nativeVersionCode": 221,
+  "notes": "1. 发布与缓存修复：版本号统一由 version.json 生成，入口与懒加载脚本改用内容哈希，Service Worker 升级 v46，清理旧页面资源\n2. 安全加固：关闭 WebView 混合内容与第三方 Cookie、收紧站内导航域名、关闭备份、增加 CSP；APK 更新仅接受 HTTPS 且校验包名与版本号\n3. 安卓原生播放器：补充音频焦点、耳机拔出暂停、切后台回到前台恢复播放与 2K 标识；CI 增加固定 debug 签名兜底、可选 Release 签名、版本化 Release 与 SHA-256 校验文件",
   "apkUrl": "https://github.com/DoDoXo/cinevault/releases/download/latest-apk/CineVault-latest.apk",
   "apkMirrorUrl": "https://yingxia.cc.cd/api/proxy?url=https%3A%2F%2Fgithub.com%2FDoDoXo%2Fcinevault%2Freleases%2Fdownload%2Flatest-apk%2FCineVault-latest.apk"
 }

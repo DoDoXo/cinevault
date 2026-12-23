@@ -186,13 +186,13 @@ public class NativeUiPlugin extends Plugin {
         try {
             PackageInfo info = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0);
             long code = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P ? info.getLongVersionCode() : info.versionCode;
-            out.put("versionName", info.versionName != null ? info.versionName : "1.7.0");
+            out.put("versionName", info.versionName != null ? info.versionName : "2.3.1");
             out.put("versionCode", code);
             out.put("packageName", ctx.getPackageName());
             call.resolve(out);
         } catch (Exception e) {
-            out.put("versionName", "1.7.0");
-            out.put("versionCode", 170);
+            out.put("versionName", "2.3.1");
+            out.put("versionCode", 221);
             out.put("packageName", ctx.getPackageName());
             call.resolve(out);
         }
@@ -290,14 +290,14 @@ public class NativeUiPlugin extends Plugin {
                 .build();
             File dir = new File(ctx.getCacheDir(), "updates");
             if (!dir.exists()) dir.mkdirs();
-            File apkFile = new File(dir, "CineVault-update.apk");
+            File apkFile = new File(dir, "Lumiere-update.apk");
             for (int i = 0; i < arr.length(); i++) {
                 String dlUrl = arr.optString(i, "");
-                if (dlUrl == null || !dlUrl.startsWith("http")) continue;
+                if (dlUrl == null || !dlUrl.startsWith("https://")) continue;
                 try {
                     Request req = new Request.Builder()
                         .url(dlUrl)
-                        .header("User-Agent", "CineVault-Android-Updater/1.7")
+                        .header("User-Agent", "LUMIERE-Android-Updater/2.3")
                         .build();
                     try (Response resp = client.newCall(req).execute()) {
                         if (!resp.isSuccessful() || resp.body() == null) {
@@ -327,6 +327,22 @@ public class NativeUiPlugin extends Plugin {
                         }
                         if (apkFile.length() < 100000L) {
                             lastErr = new Exception("安装包不完整");
+                            continue;
+                        }
+                        PackageInfo archive = ctx.getPackageManager().getPackageArchiveInfo(apkFile.getAbsolutePath(), 0);
+                        if (archive == null || !ctx.getPackageName().equals(archive.packageName)) {
+                            lastErr = new Exception("安装包校验失败");
+                            apkFile.delete();
+                            continue;
+                        }
+                        long archiveCode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+                            ? archive.getLongVersionCode() : archive.versionCode;
+                        PackageInfo current = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0);
+                        long currentCode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+                            ? current.getLongVersionCode() : current.versionCode;
+                        if (archiveCode <= currentCode) {
+                            lastErr = new Exception("安装包版本不高于当前版本");
+                            apkFile.delete();
                             continue;
                         }
                         Uri apkUri = FileProvider.getUriForFile(ctx, ctx.getPackageName() + ".fileprovider", apkFile);

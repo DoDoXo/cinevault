@@ -1,12 +1,13 @@
 {
   "name": "cinevault-app",
-  "version": "1.4.1",
+  "version": "2.3.1",
   "private": true,
   "type": "module",
-  "description": "影匣 CineVault — Web / PWA / Capacitor Android + Media3",
+  "description": "幕境 LUMIÈRE — Web / PWA / Capacitor Android + Media3",
   "scripts": {
+    "sync:version": "node scripts/sync-version.mjs",
     "sync:www": "node scripts/sync-www.mjs",
-    "cap:sync": "node scripts/sync-www.mjs && npx cap sync android"
+    "cap:sync": "node scripts/sync-version.mjs && node scripts/sync-www.mjs && npx cap sync android"
   },
   "dependencies": {
     "@capacitor/android": "^6.2.0",

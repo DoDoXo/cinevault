@@ -1,4 +1,4 @@
-import{r as w,L as K,y as P,o as U,n as F}from"./index-Bu5Tw32k.js";
+import{r as w,L as K,y as P,o as U,n as F}from"./index-qP4kzLgO.js";
 const Q=[
 {re:/4k|2160p?|3840\s*[x×]\s*\d+|4096\s*[x×]\s*\d+|uhd/i,label:"4K",rank:6},
 {re:/2k|1440p?|2560\s*[x×]\s*\d+|qhd/i,label:"2K",rank:5},
