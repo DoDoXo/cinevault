@@ -1,7 +1,7 @@
 {
-  "version": "1.7.3",
-  "nativeVersionCode": 170,
-  "notes": "1. 优化安卓 App 内直接下载安装 APK 体验：优先国内高速镜像秒启进度条，实时显示百分比与已下载 MB，读完自动弹系统安装界面\n2. 优化首次开启「允许安装未知来源应用」权限后的引导提示，一键继续下载\n3. 「我的 → 检查更新」接入真实版本检测，支持手动拉起带进度条的更新弹窗",
+  "version": "1.8.0",
+  "nativeVersionCode": 180,
+  "notes": "1. 正式启用影匣独立专属域名 https://yingxia.cc.cd/（与音乐播放器彻底分离，支持国内高速访问与自动 HTTPS）\n2. 内置视频代理与安卓 APK 更新镜像全面切换至 yingxia.cc.cd 同源通道\n3. 安卓 App 底座入口升级至独立域名（v1.7.0 用户可直接在 App 内读进度条一键下载并弹出安装界面）",
   "apkUrl": "https://github.com/DoDoXo/cinevault/releases/download/latest-apk/CineVault-latest.apk",
-  "apkMirrorUrl": "https://cinevault-app.pages.dev/api/proxy?url=https%3A%2F%2Fgithub.com%2FDoDoXo%2Fcinevault%2Freleases%2Fdownload%2Flatest-apk%2FCineVault-latest.apk"
+  "apkMirrorUrl": "https://yingxia.cc.cd/api/proxy?url=https%3A%2F%2Fgithub.com%2FDoDoXo%2Fcinevault%2Freleases%2Fdownload%2Flatest-apk%2FCineVault-latest.apk"
 }

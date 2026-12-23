@@ -6,6 +6,7 @@
 const KANJU_HOST = "kanju.ai";
 const KANJU_BASE = "https://kanju.ai";
 const DEFAULT_CF_PROXY = "https://cinevault-proxy.lidodoxoxo.workers.dev/?url={url}";
+const PRIMARY_PROXY = "https://yingxia.cc.cd/api/proxy?url={url}";
 const PAGES_PROXY = "https://cinevault-app.pages.dev/api/proxy?url={url}";
 const SIGN_KEY = "557d0e4ae929f438da6bd84412374e6086b8af09b3fed54bf22601d5bf8c54a0";
 const PROTO_VER = "2026-07-05.library-v2.playback-v1";
@@ -166,10 +167,11 @@ function isLocalhost() {
 function getProxyCandidates() {
   const list = [];
   try {
-    if (typeof location !== "undefined" && /\.pages\.dev$/i.test(location.hostname)) {
+    if (typeof location !== "undefined" && /(\.pages\.dev|^yingxia\.cc\.cd)$/i.test(location.hostname)) {
       list.push("/api/proxy?url={url}");
     }
   } catch {}
+  list.push(PRIMARY_PROXY);
   list.push(PAGES_PROXY);
   const p = String(readSettings().corsProxy || "").trim();
   if (p && !/proxy\.cors\.dev/i.test(p) && !list.includes(p)) list.push(p);

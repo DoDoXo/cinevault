@@ -3,12 +3,13 @@
   "appName": "影匣",
   "webDir": "www",
   "server": {
-    "url": "https://dodoxo.github.io/cinevault/",
+    "url": "https://yingxia.cc.cd/",
     "cleartext": false,
     "errorPath": "offline.html",
     "allowNavigation": [
-      "dodoxo.github.io",
-      "cinevault-app.pages.dev"
+      "yingxia.cc.cd",
+      "cinevault-app.pages.dev",
+      "dodoxo.github.io"
     ]
   },
   "android": {
