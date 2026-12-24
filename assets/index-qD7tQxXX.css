@@ -473,3 +473,20 @@ html[data-ios="1"] img{content-visibility:auto;contain-intrinsic-size:120px 180p
   .player .ctrl-row .group.transport .pbtn.primary{min-width:46px!important;height:46px!important}
   .player .ctrl-row .group.tools .pbtn.slim{min-width:38px!important;height:38px!important}
 }
+/* v2.5.6 更新公告弹窗：限制卡片高度，公告正文独立滑动，按钮永远固定可见（修复安卓端按钮被挤出屏幕） */
+.cv-upd-mask{padding:calc(12px + env(safe-area-inset-top,0px)) 14px calc(12px + env(safe-area-inset-bottom,0px))!important;overflow-y:auto!important;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.cv-upd-card{display:flex!important;flex-direction:column!important;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))!important;min-height:0!important;overflow:hidden!important;padding:18px 16px 14px!important;border-radius:22px!important}
+.cv-upd-head{flex:0 0 auto!important;margin-bottom:8px!important;gap:6px!important}
+.cv-upd-head h3{font-size:18px!important;line-height:1.3!important}
+.cv-upd-notes{flex:1 1 auto!important;min-height:0!important;max-height:40vh;max-height:40dvh;overflow-y:auto!important;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;margin:0 0 12px!important;padding:2px 8px 2px 2px!important;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.3) transparent}
+.cv-upd-notes::-webkit-scrollbar{width:4px}
+.cv-upd-notes::-webkit-scrollbar-thumb{background:rgba(255,255,255,.3);border-radius:999px}
+.cv-upd-prog,.cv-upd-err,.cv-upd-actions{flex:0 0 auto!important}
+.cv-upd-actions{margin-top:2px}
+.cv-upd-actions .btn{min-height:46px!important}
+@media (max-height:520px){
+  .cv-upd-notes{max-height:30vh!important;max-height:30dvh!important}
+  .cv-upd-card{padding:12px 14px 10px!important}
+  .cv-upd-head h3{font-size:16px!important}
+  .cv-upd-actions .btn{min-height:40px!important}
+}
