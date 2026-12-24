@@ -6,7 +6,7 @@
 
 ## 当前版本
 
-- 版本号唯一来源：`version.json`（当前 `2.5.1`，`nativeVersionCode 228`）
+- 版本号唯一来源：`version.json`（当前 `2.5.2`，`nativeVersionCode 229`）
 - `scripts/sync-version.mjs` 会把版本号同步到 `package.json`、`package-lock.json`、`android/app/build.gradle`
 - 修改版本时只改 `version.json`，然后执行 `npm run sync:version`
 
@@ -16,9 +16,10 @@
 | --- | --- |
 | `index.html` / `assets/` | 构建后的 Web / PWA 成品，入口与懒加载脚本使用内容哈希命名 |
 | `assets/subtitle.js` | 外挂字幕（SRT / VTT / ASS）：播放器内注入「字幕」按钮，字号/延迟可调 |
+| `assets/sync.js` | 跨端同步（同步码合并收藏/追剧/进度，逐条 LWW + 删除墓碑 + 隐私条目豁免）与 Web Push 订阅/一起看邀请通知；设置页「云端同步与通知」卡片 |
 | `assets/ioshls.js` | iOS 原生 HLS 清晰度切换：嗅探 master playlist，播放器内「清晰度」按钮，切换保留进度、记住偏好 |
 | `assets/enhance.js` | 平台增强：iOS 标记与毛玻璃降级、audioSession、SW 更新提示、添加到主屏幕引导、Wake Lock 封装 |
-| `sw.js` | Service Worker，当前缓存名 `lumiere-shell-v53`，静态资源网络优先、版本清单不缓存 |
+| `sw.js` | Service Worker，当前缓存名 `lumiere-shell-v54`，静态资源网络优先、版本清单不缓存 |
 | `offline.html` | 离线兜底页，使用相对路径回连当前站点 |
 | `version.json` | 版本与 APK 更新地址清单 |
 | `android/` | Capacitor Android 原生工程、NativeUi 插件、Media3 原生播放器（音轨/字幕轨切换、外挂字幕、双击±10s、长按2×、画中画、片头片尾跳过） |

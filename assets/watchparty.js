@@ -301,6 +301,8 @@
     copyBtn.style.flex = '1';
     copyBtn.addEventListener('click', async () => {
       const link = inviteLink(S.code);
+      // 若配置了同步码且开启了通知，给同一同步码的其他设备推一条「一起看邀请」
+      try { if (S.role === 'host' && window.__cvNotifyWatchRoom) window.__cvNotifyWatchRoom(S.code); } catch (_) {}
       try {
         await navigator.clipboard.writeText(link);
         toast('邀请链接已复制，发给朋友即可');

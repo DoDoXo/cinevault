@@ -1,7 +1,7 @@
 {
-  "version": "2.5.1",
-  "nativeVersionCode": 228,
-  "notes": "1. iOS 新增「清晰度」切换：iPhone/iPad 原生 HLS 播放时可手动选 4K / 1080P / 720P 等变体（切换保留播放进度，并按分辨率记住偏好）\n2. 上轮 2.5.0：外挂字幕（SRT/VTT/ASS）、Android 原生播放器升级（音轨/字幕轨/手势/画中画/跳片头）、iOS PWA 修复与优化（AirPlay/静音键出声/启动图/更新提示）",
+  "version": "2.5.2",
+  "nativeVersionCode": 229,
+  "notes": "1. 新增「跨端同步」：设置页填同一个同步码（6–12 位字母数字），多台设备的收藏、追剧与观看进度自动合并同步（隐私空间条目不同步，支持删除同步）\n2. 新增「一起看邀请通知」：开启 Web Push 后，同一同步码的其他设备会收到一起看邀请的系统通知（iOS 需 16.4+ 且添加到主屏幕）\n3. 上轮 2.5.1：iOS 原生 HLS 播放新增「清晰度」切换（4K/1080P/720P 等，切换保进度并记住偏好）\n4. 上上轮 2.5.0：外挂字幕、Android 原生播放器升级（音轨/字幕轨/手势/画中画/跳片头）、iOS PWA 优化",
   "apkUrl": "https://github.com/DoDoXo/cinevault/releases/download/latest-apk/CineVault-latest.apk",
   "apkMirrorUrl": "https://yingxia.cc.cd/api/proxy?url=https%3A%2F%2Fgithub.com%2FDoDoXo%2Fcinevault%2Freleases%2Fdownload%2Flatest-apk%2FCineVault-latest.apk"
 }

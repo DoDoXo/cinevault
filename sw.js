@@ -1,6 +1,6 @@
 /* 幕境 LUMIÈRE PWA Service Worker：外壳支持云端热更新与离线兜底，采集接口与同源代理走网络 */
-const CACHE = 'lumiere-shell-v53'
-const SHELL = ['./', './index.html', './offline.html', './manifest.webmanifest', './assets/kanju-C7v9K2mP.js', './assets/watchparty.js', './assets/adfilter.js', './assets/resilience.js', './assets/imgopt.js', './assets/enhance.js?v=250', './assets/subtitle.js?v=250', './assets/ioshls.js?v=250', './icons/icon-192.png?v=2', './icons/icon-512.png?v=2', './icons/apple-touch-icon.png?v=2']
+const CACHE = 'lumiere-shell-v54'
+const SHELL = ['./', './index.html', './offline.html', './manifest.webmanifest', './assets/kanju-C7v9K2mP.js', './assets/watchparty.js', './assets/adfilter.js', './assets/resilience.js', './assets/imgopt.js', './assets/enhance.js?v=250', './assets/subtitle.js?v=250', './assets/ioshls.js?v=250', './assets/sync.js?v=250', './icons/icon-192.png?v=2', './icons/icon-512.png?v=2', './icons/apple-touch-icon.png?v=2']
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()))
@@ -152,6 +152,46 @@ self.addEventListener('fetch', (event) => {
           return res
         })
         .catch(() => caches.match('./index.html'))
+    })
+  )
+})
+
+/* ---------------- Web Push（一起看邀请通知） ---------------- */
+self.addEventListener('push', (event) => {
+  let d = {};
+  try { d = event.data ? event.data.json() : {}; } catch (_) { try { d = { body: event.data.text() }; } catch (__) {} }
+  const title = d.title || '幕境 LUMIÈRE'
+  const body = d.body || '你有一条新通知'
+  const tag = d.tag || 'cv-notify'
+  const url = d.url || './'
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body,
+      tag,
+      renotify: true,
+      icon: './icons/icon-192.png?v=2',
+      badge: './icons/icon-192.png?v=2',
+      data: { url },
+    })
+  )
+})
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  let target = './'
+  try { target = new URL((event.notification.data && event.notification.data.url) || './', self.location.origin).href } catch (_) {}
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      for (const c of list) {
+        try {
+          if (c.url && new URL(c.url).origin === self.location.origin) {
+            if ('focus' in c) c.focus().catch(() => {})
+            if ('navigate' in c) return c.navigate(target).catch(() => {})
+            return c
+          }
+        } catch (_) {}
+      }
+      if (self.clients.openWindow) return self.clients.openWindow(target)
     })
   )
 })
