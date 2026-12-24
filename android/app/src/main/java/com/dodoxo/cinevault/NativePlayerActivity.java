@@ -40,6 +40,7 @@ import androidx.media3.common.Tracks;
 import androidx.media3.common.VideoSize;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.okhttp.OkHttpDataSource;
+import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
@@ -229,8 +230,9 @@ public class NativePlayerActivity extends AppCompatActivity {
         OkHttpClient client = new OkHttpClient.Builder()
             .followRedirects(true)
             .followSslRedirects(true)
-            .connectTimeout(12, TimeUnit.SECONDS)
-            .readTimeout(25, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
+            .connectTimeout(8, TimeUnit.SECONDS)
+            .readTimeout(18, TimeUnit.SECONDS)
             .build();
 
         OkHttpDataSource.Factory httpFactory = new OkHttpDataSource.Factory(client)
@@ -247,8 +249,14 @@ public class NativePlayerActivity extends AppCompatActivity {
                 .build()
         );
 
+        // 起播优先：缓冲到 0.4s 就开播，边播边囤；最大缓冲 40s 避免低端机内存吃紧
+        DefaultLoadControl loadControl = new DefaultLoadControl.Builder()
+            .setBufferDurationsMs(12000, 40000, 400, 800)
+            .build();
+
         player = new ExoPlayer.Builder(this)
             .setTrackSelector(trackSelector)
+            .setLoadControl(loadControl)
             .setMediaSourceFactory(new DefaultMediaSourceFactory(this).setDataSourceFactory(httpFactory))
             .build();
         player.setAudioAttributes(

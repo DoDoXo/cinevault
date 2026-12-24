@@ -56,7 +56,7 @@
 
   /* 2) 空闲预取后续海报（交给 SW 的图片缓存） */
   const prefetched = new Set();
-  const MAX_PREFETCH = 24;
+  const MAX_PREFETCH = 40;
   let timer = null;
   let busy = 0;
   function saveData() {
@@ -86,13 +86,22 @@
     return out;
   }
   function pump() {
-    if (busy >= 3 || prefetched.size >= MAX_PREFETCH) return;
+    if (busy >= 4 || prefetched.size >= MAX_PREFETCH) return;
     if (document.visibilityState !== 'visible' || onPlayPage() || saveData()) return;
     const list = candidates();
+    /* 首屏 / 靠前的海报优先预取，并给前几张提升抓取优先级 */
+    for (let i = 0; i < list.length; i++) {
+      if (i < 4) {
+        try {
+          const im = Array.prototype.find.call(document.images || [], (x) => (x.currentSrc || x.src) === list[i]);
+          if (im && !im.complete) im.fetchPriority = 'high';
+        } catch (_) {}
+      }
+    }
     for (let i = 0; i < list.length; i++) {
       const u = list[i];
       if (prefetched.has(u)) continue;
-      if (prefetched.size >= MAX_PREFETCH || busy >= 3) break;
+      if (prefetched.size >= MAX_PREFETCH || busy >= 4) break;
       prefetched.add(u);
       busy++;
       try {
@@ -104,15 +113,26 @@
   }
   function schedule(delay) {
     clearTimeout(timer);
-    timer = setTimeout(pump, delay || 800);
+    timer = setTimeout(pump, delay || 320);
+  }
+  function scanDomHosts() {
+    try {
+      const imgs = document.querySelectorAll('img[src]');
+      for (let i = 0; i < Math.min(imgs.length, 16); i++) {
+        const src = imgs[i].currentSrc || imgs[i].src || '';
+        if (!src || src.indexOf('data:') === 0 || src.indexOf('blob:') === 0) continue;
+        try { preconnect(new URL(src, location.href).origin); } catch (_) {}
+      }
+    } catch (_) {}
   }
   function start() {
     try {
-      const mo = new MutationObserver(() => schedule(900));
+      scanDomHosts();
+      const mo = new MutationObserver(() => schedule(340));
       mo.observe(document.documentElement, { childList: true, subtree: true });
-      window.addEventListener('scroll', () => schedule(450), { passive: true });
-      window.addEventListener('hashchange', () => schedule(1300));
-      schedule(1400);
+      window.addEventListener('scroll', () => schedule(180), { passive: true });
+      window.addEventListener('hashchange', () => schedule(450));
+      schedule(320);
     } catch (_) {}
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });

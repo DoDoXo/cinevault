@@ -30,6 +30,11 @@ public class MainActivity extends BridgeActivity {
             settings.setMediaPlaybackRequiresUserGesture(false);
             settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
             settings.setDomStorageEnabled(true);
+            settings.setCacheMode(WebSettings.LOAD_DEFAULT);
+            // 离屏预栅格化：滚动/切页时提前把画面画好，减少白块与掉帧（Android 6+）
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                settings.setOffscreenPreRaster(true);
+            }
             // 锁定 WebView 字号 100%：避免系统字体被放大后把导航栏、设置项和按钮撑乱
             settings.setTextZoom(100);
             settings.setSupportZoom(false);

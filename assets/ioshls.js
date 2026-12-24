@@ -222,10 +222,10 @@
     var st = document.createElement('style');
     st.id = 'cvq-style';
     st.textContent = [
-      '.cvq-btn{position:absolute;z-index:8;top:calc(env(safe-area-inset-top,0px) + 92px);right:calc(env(safe-area-inset-right,0px) + 12px);display:inline-flex;align-items:center;gap:4px;height:30px;padding:0 11px;border-radius:999px;background:rgba(12,17,28,.66);border:1px solid rgba(255,255,255,.18);color:#e8edf7;font-size:12px;line-height:1;letter-spacing:.02em;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}',
+      '.cvq-btn{position:absolute;z-index:8;top:calc(env(safe-area-inset-top,0px) + 104px);right:calc(env(safe-area-inset-right,0px) + 12px);display:inline-flex;align-items:center;gap:4px;height:30px;padding:0 11px;border-radius:999px;background:rgba(12,17,28,.66);border:1px solid rgba(255,255,255,.18);color:#e8edf7;font-size:12px;line-height:1;letter-spacing:.02em;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}',
       '.cvq-btn:active{transform:scale(.96)}',
       '.cvq-btn[hidden]{display:none}',
-      '.cvq-panel{position:absolute;z-index:22;top:calc(env(safe-area-inset-top,0px) + 128px);right:calc(env(safe-area-inset-right,0px) + 12px);width:min(240px,calc(100vw - 24px));box-sizing:border-box;background:rgba(9,13,21,.95);border:1px solid rgba(255,255,255,.16);border-radius:16px;padding:8px;color:#e8edf7;font-size:12.5px;line-height:1.4;box-shadow:0 14px 44px rgba(0,0,0,.55);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);touch-action:manipulation}',
+      '.cvq-panel{position:absolute;z-index:22;top:calc(env(safe-area-inset-top,0px) + 144px);right:calc(env(safe-area-inset-right,0px) + 12px);width:min(240px,calc(100vw - 24px));box-sizing:border-box;background:rgba(9,13,21,.95);border:1px solid rgba(255,255,255,.16);border-radius:16px;padding:8px;color:#e8edf7;font-size:12.5px;line-height:1.4;box-shadow:0 14px 44px rgba(0,0,0,.55);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);touch-action:manipulation}',
       '.cvq-panel[hidden]{display:none}',
       '.cvq-hd{padding:4px 6px 6px;font-size:11.5px;color:#93a0b5;display:flex;justify-content:space-between;align-items:center}',
       '.cvq-hd b{font-size:12.5px;color:#e8edf7;font-weight:650}',

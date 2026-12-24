@@ -431,3 +431,18 @@ html[data-ios="1"] img{content-visibility:auto;contain-intrinsic-size:120px 180p
 
 .set-row .chips{flex-wrap:wrap;overflow-x:visible;row-gap:8px}
 .set-row .chips .chip{height:34px}
+/* v2.5.4 播放页 UI 精简：顶部明确「选集」胶囊，底部轻量化 */
+.player .top-pick{display:inline-flex;align-items:center;gap:4px;height:36px;padding:0 12px;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:rgba(18,22,34,.55);-webkit-backdrop-filter:blur(20px) saturate(150%);backdrop-filter:blur(20px) saturate(150%);color:#fff;font-size:12px;font-weight:650;letter-spacing:.03em;cursor:pointer;flex-shrink:0;transition:transform .2s var(--ease-spring),background .2s,border-color .2s;-webkit-tap-highlight-color:transparent}
+.player .top-pick svg{opacity:.92}
+.player .top-pick:active{transform:scale(.94);background:rgba(255,255,255,.14)}
+.player .bottom{padding-top:34px}
+.player .ctrl-row .group.transport{gap:8px}
+.player .ctrl-row .group.transport .pbtn{background:transparent!important;border-color:transparent!important;min-width:40px;height:40px;padding:0;color:rgba(255,255,255,.92)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;box-shadow:none!important}
+.player .ctrl-row .group.transport .pbtn:not(.primary):active{background:rgba(255,255,255,.1)}
+.player .ctrl-row .group.transport .pbtn.primary{min-width:46px;height:46px;border-radius:50%;background:#fff!important;color:#0b0e14!important;border-color:transparent!important;box-shadow:0 6px 20px rgba(0,0,0,.35)!important}
+.player .ctrl-row .group.tools{gap:2px}
+.player .ctrl-row .group.tools .pbtn.slim{background:transparent!important;border-color:transparent!important;min-width:36px;height:36px;padding:0 7px;font-size:12px;font-weight:650;color:rgba(255,255,255,.84)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;box-shadow:none!important}
+.player .ctrl-row .group.tools .pbtn.slim.on{color:#fff!important;background:rgba(var(--accent-rgb),.3)!important;border-color:rgba(var(--accent-rgb),.45)!important}
+.player .ctrl-row .group.tools .pbtn.slim:active{background:rgba(255,255,255,.12)!important;transform:scale(.94)}
+@media (max-width:480px){.player .ctrl-row .group.tools{gap:0}.player .ctrl-row .group.tools .pbtn.slim{min-width:34px;padding:0 5px}.player .ctrl-row .group.transport .pbtn.primary{min-width:44px;height:44px}}
+@media (orientation:landscape) and (max-height:540px){.player .bottom{padding-top:18px}.player .ctrl-row .group.transport .pbtn.primary{min-width:40px;height:40px}.player .top-pick{height:32px;padding:0 10px}}
