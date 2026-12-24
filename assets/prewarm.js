@@ -90,9 +90,9 @@
   /* 与播放器 resolvePeakHlsInfo 相同的选流规则：最高分辨率 / 码率优先，最多递归 3 层 */
   async function resolveInfo(url, depth = 0) {
     if (!/^https?:\/\//i.test(url) || !/m3u8/i.test(url) || depth > 3) return null;
-    let txt = await fetchText(url, 2400);
+    let txt = await fetchText(url, 1500);
     if (!txt || !/#EXTM3U/i.test(txt)) {
-      txt = await fetchText(PROXY + encodeURIComponent(url), 3200);
+      txt = await fetchText(PROXY + encodeURIComponent(url), 2400);
     }
     if (!txt || !/#EXTM3U/i.test(txt)) return null;
     const hasExtAudio = /#EXT-X-MEDIA:[^\r\n]*TYPE=AUDIO[^\r\n]*URI=/i.test(txt);
