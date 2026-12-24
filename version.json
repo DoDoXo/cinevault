@@ -1,7 +1,7 @@
 {
-  "version": "2.5.2",
-  "nativeVersionCode": 229,
-  "notes": "1. 新增「跨端同步」：设置页填同一个同步码（6–12 位字母数字），多台设备的收藏、追剧与观看进度自动合并同步（隐私空间条目不同步，支持删除同步）\n2. 新增「一起看邀请通知」：开启 Web Push 后，同一同步码的其他设备会收到一起看邀请的系统通知（iOS 需 16.4+ 且添加到主屏幕）\n3. 上轮 2.5.1：iOS 原生 HLS 播放新增「清晰度」切换（4K/1080P/720P 等，切换保进度并记住偏好）\n4. 上上轮 2.5.0：外挂字幕、Android 原生播放器升级（音轨/字幕轨/手势/画中画/跳片头）、iOS PWA 优化",
+  "version": "2.5.3",
+  "nativeVersionCode": 230,
+  "notes": "1. 外观设置精简：只保留「屏幕比例与布局模式」，移除主题色、纯黑模式、动态效果、背景底图、液态玻璃浓度与各项亮度/模糊滑块，旧自定义外观自动复位为默认干净外观\n2. 优化自动识别比例与布局：综合视口尺寸 + 横竖屏 + 触控/键鼠指针识别手机竖屏 / 手机横屏 / 平板宽屏 / 桌面影院；键盘弹出不再误触发布局跳动，旋转/分屏/折叠屏/桌面模式切换更稳，布局选项自动换行不再被裁切\n3. 安卓优化：原生播放器新增失败重试按钮、加载成功自动清除错误提示、画中画比例跟随视频实际比例、修复长按快进/切后台恢复等细节；WebView 锁定字体缩放避免系统字号撑乱布局\n4. 上轮 2.5.2：跨端同步 + 一起看邀请通知；2.5.1：iOS 原生 HLS 清晰度切换",
   "apkUrl": "https://github.com/DoDoXo/cinevault/releases/download/latest-apk/CineVault-latest.apk",
   "apkMirrorUrl": "https://yingxia.cc.cd/api/proxy?url=https%3A%2F%2Fgithub.com%2FDoDoXo%2Fcinevault%2Freleases%2Fdownload%2Flatest-apk%2FCineVault-latest.apk"
 }

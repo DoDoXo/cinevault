@@ -428,3 +428,6 @@ html[data-ios="1"] .dock.dock--rail .dock__inner{-webkit-backdrop-filter:blur(10
 html[data-ios="1"] .poster,
 html[data-ios="1"] .continue-card{content-visibility:auto;contain-intrinsic-size:160px 240px}
 html[data-ios="1"] img{content-visibility:auto;contain-intrinsic-size:120px 180px}
+
+.set-row .chips{flex-wrap:wrap;overflow-x:visible;row-gap:8px}
+.set-row .chips .chip{height:34px}

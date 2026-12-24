@@ -7,6 +7,8 @@ import android.content.pm.ActivityInfo;
 import android.content.pm.PackageInfo;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.Settings;
 import android.view.Window;
 import android.view.WindowManager;
@@ -193,13 +195,13 @@ public class NativeUiPlugin extends Plugin {
         try {
             PackageInfo info = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0);
             long code = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P ? info.getLongVersionCode() : info.versionCode;
-            out.put("versionName", info.versionName != null ? info.versionName : "2.3.1");
+            out.put("versionName", info.versionName != null ? info.versionName : "2.5.3");
             out.put("versionCode", code);
             out.put("packageName", ctx.getPackageName());
             call.resolve(out);
         } catch (Exception e) {
-            out.put("versionName", "2.3.1");
-            out.put("versionCode", 221);
+            out.put("versionName", "2.5.3");
+            out.put("versionCode", 230);
             out.put("packageName", ctx.getPackageName());
             call.resolve(out);
         }
@@ -328,7 +330,16 @@ public class NativeUiPlugin extends Plugin {
                                     ev.put("progress", pct);
                                     ev.put("downloaded", downloaded);
                                     ev.put("total", total);
-                                    notifyListeners("apkDownloadProgress", ev);
+                                    final int fPct = pct;
+                                    final long fDl = downloaded;
+                                    final long fTotal = total;
+                                    new Handler(Looper.getMainLooper()).post(() -> {
+                                        JSObject mainEv = new JSObject();
+                                        mainEv.put("progress", fPct);
+                                        mainEv.put("downloaded", fDl);
+                                        mainEv.put("total", fTotal);
+                                        notifyListeners("apkDownloadProgress", mainEv);
+                                    });
                                 }
                             }
                         }

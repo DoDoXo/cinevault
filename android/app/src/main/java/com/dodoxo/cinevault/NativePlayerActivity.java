@@ -74,6 +74,7 @@ public class NativePlayerActivity extends AppCompatActivity {
     private ExoPlayer player;
     private PlayerView playerView;
     private TextView errorView;
+    private Button btnRetry;
     private TextView titleView;
     private LinearLayout topBar;
     private int speedIdx = 0;
@@ -85,6 +86,7 @@ public class NativePlayerActivity extends AppCompatActivity {
     private String baseTitle = "幕境";
     private String currentTag = "";
     private String currentHdr = "";
+    private String currentUrl = "";
 
     private long skipIntroMs = 0L;
     private long skipOutroStartMs = 0L;
@@ -106,6 +108,10 @@ public class NativePlayerActivity extends AppCompatActivity {
 
         playerView = findViewById(R.id.exo_player_view);
         errorView = findViewById(R.id.native_error_text);
+        btnRetry = findViewById(R.id.native_btn_retry);
+        if (btnRetry != null) {
+            btnRetry.setOnClickListener(v -> retryPlayback());
+        }
         topBar = findViewById(R.id.native_top_bar);
         titleView = findViewById(R.id.native_title);
         Button btnBack = findViewById(R.id.native_btn_back);
@@ -200,6 +206,7 @@ public class NativePlayerActivity extends AppCompatActivity {
             showError("缺少有效播放地址");
             return;
         }
+        currentUrl = url.trim();
 
         Map<String, String> headers = new HashMap<>();
         headers.put(
@@ -264,6 +271,7 @@ public class NativePlayerActivity extends AppCompatActivity {
                     currentTag = tag + " (" + videoSize.width + "×" + videoSize.height + ")";
                     updateTitle();
                 }
+                updatePipParams();
             }
 
             @Override
@@ -275,6 +283,9 @@ public class NativePlayerActivity extends AppCompatActivity {
             public void onPlaybackStateChanged(int playbackState) {
                 if (playbackState == Player.STATE_ENDED) {
                     playbackCompleted = true;
+                }
+                if (playbackState == Player.STATE_READY) {
+                    hideError();
                 }
                 if (player != null) {
                     lastPosMs = Math.max(lastPosMs, player.getCurrentPosition());
@@ -297,16 +308,8 @@ public class NativePlayerActivity extends AppCompatActivity {
         player.prepare();
         player.setPlayWhenReady(true);
 
-        // Android 12+ 切后台自动进入画中画（16:9）
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            try {
-                setPictureInPictureParams(new PictureInPictureParams.Builder()
-                    .setAspectRatio(new Rational(16, 9))
-                    .setAutoEnterEnabled(true)
-                    .build());
-            } catch (Exception ignored) {
-            }
-        }
+        // Android 8+ 画中画：比例跟随视频实际比例（未知时回退 16:9）
+        updatePipParams();
 
         handler = new Handler(Looper.getMainLooper());
         tickRunnable = new Runnable() {
@@ -562,6 +565,63 @@ public class NativePlayerActivity extends AppCompatActivity {
             errorView.setText(msg);
             errorView.setVisibility(View.VISIBLE);
         }
+        if (btnRetry != null) btnRetry.setVisibility(View.VISIBLE);
+    }
+
+    private void hideError() {
+        if (errorView != null) errorView.setVisibility(View.GONE);
+        if (btnRetry != null) btnRetry.setVisibility(View.GONE);
+    }
+
+    private void retryPlayback() {
+        if (player == null || currentUrl == null || currentUrl.isEmpty()) return;
+        long pos = 0L;
+        try {
+            pos = player.getCurrentPosition();
+        } catch (Exception ignored) {
+        }
+        if (pos <= 0) pos = lastPosMs;
+        hideError();
+        try {
+            player.setMediaItem(MediaItem.fromUri(Uri.parse(currentUrl)), Math.max(0L, pos));
+            player.prepare();
+            player.setPlayWhenReady(true);
+            Toast.makeText(this, "正在重试播放…", Toast.LENGTH_SHORT).show();
+        } catch (Exception e) {
+            showError("重试失败：" + e.getMessage());
+        }
+    }
+
+    private PictureInPictureParams buildPipParams(boolean autoEnter) {
+        int vw = 16, vh = 9;
+        try {
+            if (player != null) {
+                VideoSize vs = player.getVideoSize();
+                if (vs.width > 0 && vs.height > 0) {
+                    vw = vs.width;
+                    vh = vs.height;
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        // 限制到 2.39:1 ~ 1:2.39，避免超宽/竖屏极端比例导致系统拒绝
+        float r = (float) vw / Math.max(1, vh);
+        r = Math.max(1f / 2.39f, Math.min(2.39f, r));
+        int rw = Math.max(1, Math.round(r * 100f));
+        PictureInPictureParams.Builder b = new PictureInPictureParams.Builder()
+            .setAspectRatio(new Rational(rw, 100));
+        if (autoEnter && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            b.setAutoEnterEnabled(true);
+        }
+        return b.build();
+    }
+
+    private void updatePipParams() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
+        try {
+            setPictureInPictureParams(buildPipParams(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S));
+        } catch (Exception ignored) {
+        }
     }
 
     private void enterFullscreen() {
@@ -613,9 +673,7 @@ public class NativePlayerActivity extends AppCompatActivity {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
             if (player != null && player.isPlaying()) {
                 try {
-                    enterPictureInPictureMode(new PictureInPictureParams.Builder()
-                        .setAspectRatio(new Rational(16, 9))
-                        .build());
+                    enterPictureInPictureMode(buildPipParams(false));
                 } catch (Exception ignored) {
                 }
             }
