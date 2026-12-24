@@ -195,13 +195,13 @@ public class NativeUiPlugin extends Plugin {
         try {
             PackageInfo info = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0);
             long code = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P ? info.getLongVersionCode() : info.versionCode;
-            out.put("versionName", info.versionName != null ? info.versionName : "2.5.4");
+            out.put("versionName", info.versionName != null ? info.versionName : "2.5.5");
             out.put("versionCode", code);
             out.put("packageName", ctx.getPackageName());
             call.resolve(out);
         } catch (Exception e) {
-            out.put("versionName", "2.5.4");
-            out.put("versionCode", 231);
+            out.put("versionName", "2.5.5");
+            out.put("versionCode", 232);
             out.put("packageName", ctx.getPackageName());
             call.resolve(out);
         }

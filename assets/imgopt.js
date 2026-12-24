@@ -56,7 +56,7 @@
 
   /* 2) 空闲预取后续海报（交给 SW 的图片缓存） */
   const prefetched = new Set();
-  const MAX_PREFETCH = 40;
+  const MAX_PREFETCH = 48;
   let timer = null;
   let busy = 0;
   function saveData() {
@@ -86,7 +86,7 @@
     return out;
   }
   function pump() {
-    if (busy >= 4 || prefetched.size >= MAX_PREFETCH) return;
+    if (busy >= 5 || prefetched.size >= MAX_PREFETCH) return;
     if (document.visibilityState !== 'visible' || onPlayPage() || saveData()) return;
     const list = candidates();
     /* 首屏 / 靠前的海报优先预取，并给前几张提升抓取优先级 */
@@ -101,7 +101,7 @@
     for (let i = 0; i < list.length; i++) {
       const u = list[i];
       if (prefetched.has(u)) continue;
-      if (prefetched.size >= MAX_PREFETCH || busy >= 4) break;
+      if (prefetched.size >= MAX_PREFETCH || busy >= 5) break;
       prefetched.add(u);
       busy++;
       try {
@@ -128,7 +128,11 @@
   function start() {
     try {
       scanDomHosts();
-      const mo = new MutationObserver(() => schedule(340));
+      let hostTimer = null;
+      const mo = new MutationObserver(() => {
+        schedule(300);
+        if (!hostTimer) hostTimer = setTimeout(() => { hostTimer = null; scanDomHosts(); }, 180);
+      });
       mo.observe(document.documentElement, { childList: true, subtree: true });
       window.addEventListener('scroll', () => schedule(180), { passive: true });
       window.addEventListener('hashchange', () => schedule(450));

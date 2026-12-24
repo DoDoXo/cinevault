@@ -1,6 +1,6 @@
 {
   "name": "cinevault-app",
-  "version": "2.5.4",
+  "version": "2.5.5",
   "private": true,
   "type": "module",
   "description": "幕境 LUMIÈRE — Web / PWA / Capacitor Android + Media3",

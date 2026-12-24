@@ -35,7 +35,21 @@
   /* ---------- 图片异步解码（不阻塞主线程/滚动） ---------- */
   function markImg(img) {
     try {
-      if (img && img.tagName === 'IMG' && !img.decoding) img.decoding = 'async';
+      if (!img || img.tagName !== 'IMG') return;
+      if (!img.decoding) img.decoding = 'async';
+      if (img.getAttribute('data-cvprio') === '1') return; // 已按首屏可见性标记过，避免重复布局计算
+      var vw = window.innerWidth || 390, vh = window.innerHeight || 844;
+      var r = img.getBoundingClientRect();
+      var nearV = r.top < vh * 1.35 && r.bottom > -240;
+      var nearH = r.left < vw * 1.3 && r.right > -240;
+      if (nearV && nearH) {
+        img.fetchPriority = 'high';
+        if (img.loading === 'lazy') img.loading = 'eager';
+      } else {
+        img.fetchPriority = 'low';
+        try { img.loading = 'lazy'; } catch (_) {}
+      }
+      img.setAttribute('data-cvprio', '1');
     } catch (_) {}
   }
   function sweep(root) {
@@ -44,6 +58,9 @@
       if (root.tagName === 'IMG') markImg(root);
       var list = root.querySelectorAll ? root.querySelectorAll('img:not([decoding])') : null;
       if (list) for (var i = 0; i < list.length; i++) markImg(list[i]);
+      var more = root.querySelectorAll ? root.querySelectorAll('img:not([data-cvprio])') : null;
+      // 兜底：刚插入的图片立即按首屏可见性分级
+      if (more) for (var k = 0; k < more.length; k++) markImg(more[k]);
     } catch (_) {}
   }
   sweep(document);

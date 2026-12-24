@@ -39,6 +39,11 @@ import androidx.media3.common.TrackSelectionParameters;
 import androidx.media3.common.Tracks;
 import androidx.media3.common.VideoSize;
 import androidx.media3.common.util.UnstableApi;
+import androidx.media3.database.StandaloneDatabaseProvider;
+import androidx.media3.datasource.DataSource;
+import androidx.media3.datasource.cache.CacheDataSource;
+import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor;
+import androidx.media3.datasource.cache.SimpleCache;
 import androidx.media3.datasource.okhttp.OkHttpDataSource;
 import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.ExoPlayer;
@@ -46,6 +51,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
 import androidx.media3.ui.AspectRatioFrameLayout;
 import androidx.media3.ui.PlayerView;
+import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -73,6 +79,7 @@ public class NativePlayerActivity extends AppCompatActivity {
     private static final int REQ_SUBTITLE = 8801;
 
     private ExoPlayer player;
+    private static SimpleCache sharedMediaCache;
     private PlayerView playerView;
     private TextView errorView;
     private Button btnRetry;
@@ -254,10 +261,24 @@ public class NativePlayerActivity extends AppCompatActivity {
             .setBufferDurationsMs(12000, 40000, 400, 800)
             .build();
 
+        // 512MB LRU 磁盘缓存：已看过的分片、重播/回拖/同一线路切集直接命中本地
+        SimpleCache mediaCache = getSharedMediaCache();
+        DataSource.Factory dataSourceFactory = httpFactory;
+        if (mediaCache != null) {
+            try {
+                dataSourceFactory = new CacheDataSource.Factory()
+                    .setCache(mediaCache)
+                    .setUpstreamDataSourceFactory(httpFactory)
+                    .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR);
+            } catch (Exception ignored) {
+                dataSourceFactory = httpFactory;
+            }
+        }
+
         player = new ExoPlayer.Builder(this)
             .setTrackSelector(trackSelector)
             .setLoadControl(loadControl)
-            .setMediaSourceFactory(new DefaultMediaSourceFactory(this).setDataSourceFactory(httpFactory))
+            .setMediaSourceFactory(new DefaultMediaSourceFactory(this).setDataSourceFactory(dataSourceFactory))
             .build();
         player.setAudioAttributes(
             new AudioAttributes.Builder()
@@ -721,6 +742,25 @@ public class NativePlayerActivity extends AppCompatActivity {
             long dur = player.getDuration();
             if (dur > 0) lastDurMs = dur;
             player.pause();
+        }
+    }
+
+    private SimpleCache getSharedMediaCache() {
+        if (sharedMediaCache != null) return sharedMediaCache;
+        synchronized (NativePlayerActivity.class) {
+            if (sharedMediaCache == null) {
+                try {
+                    File dir = new File(getApplicationContext().getCacheDir(), "lumiere-media-cache");
+                    sharedMediaCache = new SimpleCache(
+                        dir,
+                        new LeastRecentlyUsedCacheEvictor(512L * 1024L * 1024L),
+                        new StandaloneDatabaseProvider(getApplicationContext())
+                    );
+                } catch (Exception e) {
+                    sharedMediaCache = null;
+                }
+            }
+            return sharedMediaCache;
         }
     }
 

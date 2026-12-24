@@ -1,6 +1,6 @@
 /* 幕境 LUMIÈRE PWA Service Worker：外壳支持云端热更新与离线兜底，采集接口与同源代理走网络 */
-const CACHE = 'lumiere-shell-v59'
-const SHELL = ['./', './index.html', './offline.html', './manifest.webmanifest', './assets/kanju-C7v9K2mP.js', './assets/watchparty.js', './assets/adfilter.js', './assets/resilience.js', './assets/imgopt.js', './assets/prewarm.js?v=256', './assets/enhance.js?v=256', './assets/subtitle.js?v=256', './assets/ioshls.js?v=256', './assets/sync.js?v=256', './icons/icon-192.png?v=2', './icons/icon-512.png?v=2', './icons/apple-touch-icon.png?v=2']
+const CACHE = 'lumiere-shell-v60'
+const SHELL = ['./', './index.html', './offline.html', './manifest.webmanifest', './assets/kanju-C7v9K2mP.js', './assets/watchparty.js', './assets/adfilter.js', './assets/resilience.js', './assets/imgopt.js', './assets/prewarm.js?v=257', './assets/enhance.js?v=257', './assets/subtitle.js?v=257', './assets/ioshls.js?v=257', './assets/sync.js?v=257', './icons/icon-192.png?v=2', './icons/icon-512.png?v=2', './icons/apple-touch-icon.png?v=2']
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()))
@@ -24,7 +24,7 @@ self.addEventListener('activate', (event) => {
  * 这里按天分桶缓存：同一天内回访、翻页、返回首页直接命中，不再重复下载和建连；
  * 第二天自动换新桶，顺带把失效/坏图清掉。缓存只增不阻塞渲染：命中就返回，没命中就网络拿完再顺手存一份。 */
 const IMG_CACHE = 'lumiere-img-v1-' + new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10)
-const IMG_MAX = 220
+const IMG_MAX = 360
 let imgPruned = false
 
 function isImageReq(req, url) {

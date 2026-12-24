@@ -312,8 +312,15 @@
   function updateUi() {
     if (!state.els.btn) return;
     var v = videoEl();
-    var show = !!(state.master && state.master.variants && state.master.variants.length > 1 && v && isNativeHls(v));
+    var m = state.master;
+    var show = !!(m && m.variants && m.variants.length > 1 && v && isNativeHls(v));
     state.els.btn.hidden = !show;
+    if (show) {
+      var curIdx = matchVariant(v, m.variants);
+      var shortLbl = curIdx >= 0 ? m.variants[curIdx].label.split(' · ')[0] : (state.prefLabel || '最高');
+      var sp = state.els.btn.querySelector('span');
+      if (sp) sp.textContent = shortLbl; else state.els.btn.textContent = shortLbl;
+    }
     if (!show && state.els.panel) {
       state.els.panel.hidden = true;
       state.panelOpen = false;
@@ -349,24 +356,38 @@
     setTimeout(function () { try { v.removeEventListener('loadedmetadata', onMeta); } catch (_) {} }, 8000);
   }
 
+  function isMasterSrc(v, m) {
+    try {
+      var a = new URL(realUrlOf(videoSrc(v)));
+      var b = new URL(m.masterUrl);
+      return a.host === b.host && a.pathname === b.pathname;
+    } catch (_) { return false; }
+  }
+
   function tryAutoApply() {
     try {
       var m = state.master;
-      if (!m || !state.prefLabel) return;
+      if (!m || !m.variants || !m.variants.length) return;
       if (state.appliedMasters[m.masterUrl]) return;
       var v = videoEl();
       if (!v || !isNativeHls(v)) return;
       var curIdx = matchVariant(v, m.variants);
-      if (curIdx < 0) return; // 当前视频还不属于这个 master
+      var onMaster = isMasterSrc(v, m);
+      if (curIdx < 0 && !onMaster) return;
       state.appliedMasters[m.masterUrl] = 1;
-      var curKey = m.variants[curIdx].label.split(' · ')[0];
-      if (state.prefLabel === curKey) return;
-      for (var i = 0; i < m.variants.length; i++) {
-        if (m.variants[i].label.split(' · ')[0] === state.prefLabel) {
-          applyVariant(m.variants[i], false);
-          return;
+      var target = null;
+      if (state.prefLabel) {
+        for (var i = 0; i < m.variants.length; i++) {
+          if (m.variants[i].label.split(' · ')[0] === state.prefLabel) { target = m.variants[i]; break; }
         }
       }
+      if (!target) {
+        if (!onMaster) return;
+        // 没有手动偏好时默认锁定最高清晰度子流，避免 iOS 原生 ABR 在弱网/波动时自动降画质
+        target = m.variants[0];
+      }
+      if (curIdx >= 0 && target === m.variants[curIdx]) return;
+      applyVariant(target, false);
     } catch (_) {}
   }
 
