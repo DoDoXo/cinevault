@@ -398,7 +398,10 @@
       });
     }).catch(function (e) {
       pushUiState = 'off';
-      setStatus('err', ((e && e.message) || '开启通知失败').slice(0, 80));
+      var msg = String((e && e.message) || '开启通知失败');
+      if (/permission|denied|notallowed/i.test(msg)) msg = '通知权限未授予，请在浏览器/系统设置里允许通知';
+      else if (/push service|registration failed|abort/i.test(msg)) msg = '系统推送服务不可用（安卓需 Google 服务 + Chrome/Edge；iOS 需 16.4+ 且添加到主屏幕）';
+      setStatus('err', msg.slice(0, 80));
     }).then(refreshPushState);
   }
 
