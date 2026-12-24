@@ -276,9 +276,9 @@
         if (seenDetail.size > 80) seenDetail.clear();
       });
       if (queue.length) {
+        /* 立即开跑：从首页「立即观看」直达播放页时，播放器可直接复用在途预热请求 */
         const kick = () => { try { drain(); } catch (_) {} };
-        if (typeof requestIdleCallback === 'function') requestIdleCallback(kick, { timeout: 350 });
-        else setTimeout(kick, 40);
+        setTimeout(kick, 0);
       }
     } catch (_) {}
   };
