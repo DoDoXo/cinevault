@@ -1,6 +1,6 @@
 /* 幕境 LUMIÈRE PWA Service Worker：外壳支持云端热更新与离线兜底，采集接口与同源代理走网络 */
-const CACHE = 'lumiere-shell-v55'
-const SHELL = ['./', './index.html', './offline.html', './manifest.webmanifest', './assets/kanju-C7v9K2mP.js', './assets/watchparty.js', './assets/adfilter.js', './assets/resilience.js', './assets/imgopt.js', './assets/enhance.js?v=250', './assets/subtitle.js?v=250', './assets/ioshls.js?v=250', './assets/sync.js?v=250', './icons/icon-192.png?v=2', './icons/icon-512.png?v=2', './icons/apple-touch-icon.png?v=2']
+const CACHE = 'lumiere-shell-v56'
+const SHELL = ['./', './index.html', './offline.html', './manifest.webmanifest', './assets/kanju-C7v9K2mP.js', './assets/watchparty.js', './assets/adfilter.js', './assets/resilience.js', './assets/imgopt.js', './assets/enhance.js?v=253', './assets/subtitle.js?v=253', './assets/ioshls.js?v=253', './assets/sync.js?v=253', './icons/icon-192.png?v=2', './icons/icon-512.png?v=2', './icons/apple-touch-icon.png?v=2']
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()))
