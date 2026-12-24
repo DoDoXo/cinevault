@@ -385,7 +385,7 @@ public class NativePlayerActivity extends AppCompatActivity {
         int audioNo = 1;
         for (final Tracks.Group g : tracks.getGroups()) {
             if (g.getType() != C.TRACK_TYPE_AUDIO) continue;
-            for (int i = 0; i < g.length(); i++) {
+            for (int i = 0; i < g.getMediaTrackGroup().length; i++) {
                 if (!g.isTrackSupported(i)) continue;
                 Format f = g.getTrackFormat(i);
                 String label = "音轨 " + audioNo + formatSuffix(f);
@@ -404,7 +404,7 @@ public class NativePlayerActivity extends AppCompatActivity {
         boolean hasText = false;
         for (final Tracks.Group g : tracks.getGroups()) {
             if (g.getType() != C.TRACK_TYPE_TEXT) continue;
-            for (int i = 0; i < g.length(); i++) {
+            for (int i = 0; i < g.getMediaTrackGroup().length; i++) {
                 if (!g.isTrackSupported(i)) continue;
                 hasText = true;
                 Format f = g.getTrackFormat(i);
