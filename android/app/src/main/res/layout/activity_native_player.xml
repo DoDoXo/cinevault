@@ -54,6 +54,32 @@
             android:textStyle="bold" />
 
         <Button
+            android:id="@+id/native_btn_tracks"
+            android:layout_width="wrap_content"
+            android:layout_height="34dp"
+            android:layout_marginEnd="6dp"
+            android:backgroundTint="#33FFFFFF"
+            android:minWidth="46dp"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:text="音轨"
+            android:textColor="#FFFFFF"
+            android:textSize="12sp" />
+
+        <Button
+            android:id="@+id/native_btn_sub"
+            android:layout_width="wrap_content"
+            android:layout_height="34dp"
+            android:layout_marginEnd="6dp"
+            android:backgroundTint="#33FFFFFF"
+            android:minWidth="46dp"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:text="字幕"
+            android:textColor="#FFFFFF"
+            android:textSize="12sp" />
+
+        <Button
             android:id="@+id/native_btn_speed"
             android:layout_width="wrap_content"
             android:layout_height="34dp"

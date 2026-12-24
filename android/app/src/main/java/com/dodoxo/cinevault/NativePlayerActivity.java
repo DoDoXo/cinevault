@@ -1,15 +1,26 @@
 package com.dodoxo.cinevault;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.PictureInPictureParams;
 import android.content.Intent;
+import android.content.res.Configuration;
+import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.OpenableColumns;
+import android.util.Rational;
+import android.view.GestureDetector;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 import androidx.annotation.OptIn;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.view.WindowCompat;
@@ -17,10 +28,15 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
+import androidx.media3.common.Format;
 import androidx.media3.common.MediaItem;
+import androidx.media3.common.MimeTypes;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.PlaybackParameters;
 import androidx.media3.common.Player;
+import androidx.media3.common.TrackSelectionOverride;
+import androidx.media3.common.TrackSelectionParameters;
+import androidx.media3.common.Tracks;
 import androidx.media3.common.VideoSize;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.okhttp.OkHttpDataSource;
@@ -29,8 +45,11 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
 import androidx.media3.ui.AspectRatioFrameLayout;
 import androidx.media3.ui.PlayerView;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import okhttp3.OkHttpClient;
@@ -44,18 +63,40 @@ public class NativePlayerActivity extends AppCompatActivity {
     public static final String EXTRA_DURATION_MS = "duration_ms";
     public static final String EXTRA_COMPLETED = "completed";
     public static final String EXTRA_HEADERS_JSON = "headers_json";
+    public static final String EXTRA_SKIP_INTRO_MS = "skip_intro_ms";
+    public static final String EXTRA_SKIP_OUTRO_START_MS = "skip_outro_start_ms";
+    public static final String EXTRA_AUTO_SKIP_INTRO = "auto_skip_intro";
+    public static final String EXTRA_AUTO_SKIP_OUTRO = "auto_skip_outro";
 
     private static final float[] SPEEDS = new float[]{1.0f, 1.25f, 1.5f, 2.0f, 0.75f};
+    private static final int REQ_SUBTITLE = 8801;
 
     private ExoPlayer player;
     private PlayerView playerView;
     private TextView errorView;
+    private TextView titleView;
+    private LinearLayout topBar;
     private int speedIdx = 0;
     private boolean fillMode = false;
     private boolean playbackCompleted = false;
     private boolean resumeOnForeground = false;
     private long lastPosMs = 0L;
     private long lastDurMs = 0L;
+    private String baseTitle = "幕境";
+    private String currentTag = "";
+    private String currentHdr = "";
+
+    private long skipIntroMs = 0L;
+    private long skipOutroStartMs = 0L;
+    private boolean autoSkipIntro = false;
+    private boolean autoSkipOutro = false;
+    private boolean introSkipped = false;
+    private boolean outroSkipped = false;
+
+    private GestureDetector gestureDetector;
+    private boolean longPressBoost = false;
+    private Handler handler;
+    private Runnable tickRunnable;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -65,18 +106,27 @@ public class NativePlayerActivity extends AppCompatActivity {
 
         playerView = findViewById(R.id.exo_player_view);
         errorView = findViewById(R.id.native_error_text);
-        LinearLayout topBar = findViewById(R.id.native_top_bar);
-        TextView titleView = findViewById(R.id.native_title);
+        topBar = findViewById(R.id.native_top_bar);
+        titleView = findViewById(R.id.native_title);
         Button btnBack = findViewById(R.id.native_btn_back);
         Button btnSpeed = findViewById(R.id.native_btn_speed);
         Button btnFit = findViewById(R.id.native_btn_fit);
+        Button btnTracks = findViewById(R.id.native_btn_tracks);
+        Button btnSub = findViewById(R.id.native_btn_sub);
 
         String url = getIntent().getStringExtra(EXTRA_URL);
         String title = getIntent().getStringExtra(EXTRA_TITLE);
         long startPosMs = Math.max(0L, getIntent().getLongExtra(EXTRA_POSITION_MS, 0L));
         String headersJson = getIntent().getStringExtra(EXTRA_HEADERS_JSON);
+        skipIntroMs = Math.max(0L, getIntent().getLongExtra(EXTRA_SKIP_INTRO_MS, 0L));
+        skipOutroStartMs = Math.max(0L, getIntent().getLongExtra(EXTRA_SKIP_OUTRO_START_MS, 0L));
+        autoSkipIntro = getIntent().getBooleanExtra(EXTRA_AUTO_SKIP_INTRO, false);
+        autoSkipOutro = getIntent().getBooleanExtra(EXTRA_AUTO_SKIP_OUTRO, false);
+        introSkipped = startPosMs >= Math.max(1L, skipIntroMs);
+        outroSkipped = skipOutroStartMs > 0 && startPosMs >= skipOutroStartMs;
 
         if (title != null && !title.isEmpty()) {
+            baseTitle = title;
             titleView.setText(title);
         }
 
@@ -98,10 +148,53 @@ public class NativePlayerActivity extends AppCompatActivity {
             );
             btnFit.setText(fillMode ? "铺满" : "适应");
         });
+        if (btnTracks != null) {
+            btnTracks.setOnClickListener(v -> showTracksDialog());
+        }
+        if (btnSub != null) {
+            btnSub.setOnClickListener(v -> pickSubtitleFile());
+        }
 
         playerView.setControllerVisibilityListener(
             (PlayerView.ControllerVisibilityListener) visibility -> topBar.setVisibility(visibility)
         );
+        playerView.setKeepScreenOn(true);
+
+        // 双击左右 10 秒、长按 2 倍速
+        gestureDetector = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
+            @Override
+            public boolean onDown(MotionEvent e) {
+                return true;
+            }
+
+            @Override
+            public boolean onDoubleTap(MotionEvent e) {
+                if (player == null) return false;
+                float w = Math.max(1f, getResources().getDisplayMetrics().widthPixels);
+                float x = e.getX();
+                long pos = player.getCurrentPosition();
+                long dur = player.getDuration();
+                if (x < w * 0.35f) {
+                    long t = Math.max(0L, pos - 10000L);
+                    player.seekTo(t);
+                    Toast.makeText(NativePlayerActivity.this, "快退 10 秒", Toast.LENGTH_SHORT).show();
+                } else if (x > w * 0.65f) {
+                    long t = pos + 10000L;
+                    if (dur > 0) t = Math.min(dur - 1000L, t);
+                    player.seekTo(Math.max(0L, t));
+                    Toast.makeText(NativePlayerActivity.this, "快进 10 秒", Toast.LENGTH_SHORT).show();
+                }
+                return true;
+            }
+
+            @Override
+            public void onLongPress(MotionEvent e) {
+                if (player == null || longPressBoost) return;
+                longPressBoost = true;
+                player.setPlaybackParameters(new PlaybackParameters(2.0f));
+                Toast.makeText(NativePlayerActivity.this, "2× 快进中 · 松手恢复", Toast.LENGTH_SHORT).show();
+            }
+        });
 
         if (url == null || url.trim().isEmpty()) {
             showError("缺少有效播放地址");
@@ -147,8 +240,6 @@ public class NativePlayerActivity extends AppCompatActivity {
                 .build()
         );
 
-        final String baseTitle = (title != null && !title.isEmpty()) ? title : "幕境";
-
         player = new ExoPlayer.Builder(this)
             .setTrackSelector(trackSelector)
             .setMediaSourceFactory(new DefaultMediaSourceFactory(this).setDataSourceFactory(httpFactory))
@@ -165,13 +256,19 @@ public class NativePlayerActivity extends AppCompatActivity {
         player.addListener(new Player.Listener() {
             @Override
             public void onVideoSizeChanged(VideoSize videoSize) {
-                if (videoSize.width > 0 && videoSize.height > 0 && titleView != null) {
+                if (videoSize.width > 0 && videoSize.height > 0) {
                     String tag = (videoSize.width >= 3800 || videoSize.height >= 2100) ? "4K"
                         : (videoSize.width >= 2500 || videoSize.height >= 1400) ? "2K"
                         : (videoSize.width >= 1900 && videoSize.height >= 1060) ? "真1080P"
                         : (videoSize.width >= 1900) ? "宽银幕1080P" : (videoSize.height + "P");
-                    titleView.setText(baseTitle + " · " + tag + " (" + videoSize.width + "×" + videoSize.height + ")");
+                    currentTag = tag + " (" + videoSize.width + "×" + videoSize.height + ")";
+                    updateTitle();
                 }
+            }
+
+            @Override
+            public void onTracksChanged(Tracks tracks) {
+                updateHdrLabel();
             }
 
             @Override
@@ -199,6 +296,265 @@ public class NativePlayerActivity extends AppCompatActivity {
         }
         player.prepare();
         player.setPlayWhenReady(true);
+
+        // Android 12+ 切后台自动进入画中画（16:9）
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            try {
+                setPictureInPictureParams(new PictureInPictureParams.Builder()
+                    .setAspectRatio(new Rational(16, 9))
+                    .setAutoEnterEnabled(true)
+                    .build());
+            } catch (Exception ignored) {
+            }
+        }
+
+        handler = new Handler(Looper.getMainLooper());
+        tickRunnable = new Runnable() {
+            @Override
+            public void run() {
+                if (player != null) {
+                    try {
+                        maybeSkipIntroOutro();
+                        updateHdrLabel();
+                    } catch (Exception ignored) {
+                    }
+                }
+                if (handler != null) handler.postDelayed(this, 500);
+            }
+        };
+        handler.postDelayed(tickRunnable, 700);
+    }
+
+    private void updateTitle() {
+        if (titleView == null) return;
+        StringBuilder sb = new StringBuilder(baseTitle);
+        if (!currentTag.isEmpty()) sb.append(" · ").append(currentTag);
+        if (!currentHdr.isEmpty()) sb.append(" · ").append(currentHdr);
+        titleView.setText(sb.toString());
+    }
+
+    private void updateHdrLabel() {
+        if (player == null) return;
+        Format vf = player.getVideoFormat();
+        if (vf == null) return;
+        String hdr = "";
+        String mime = vf.sampleMimeType != null ? vf.sampleMimeType.toLowerCase() : "";
+        if (mime.contains("dolby")) {
+            hdr = "杜比视界";
+        } else if (vf.colorInfo != null && (vf.colorInfo.colorTransfer == C.COLOR_TRANSFER_ST2084 || vf.colorInfo.colorTransfer == C.COLOR_TRANSFER_HLG)) {
+            hdr = "HDR";
+        }
+        if (!hdr.equals(currentHdr)) {
+            currentHdr = hdr;
+            updateTitle();
+        }
+    }
+
+    private void maybeSkipIntroOutro() {
+        if (player == null) return;
+        long pos = player.getCurrentPosition();
+        long dur = player.getDuration();
+        if (autoSkipIntro && skipIntroMs > 1000L && !introSkipped && dur > skipIntroMs + 5000L
+            && pos >= skipIntroMs && pos < skipIntroMs + 15000L) {
+            introSkipped = true;
+            player.seekTo(skipIntroMs);
+            Toast.makeText(this, "已自动跳过片头", Toast.LENGTH_SHORT).show();
+        }
+        if (autoSkipOutro && skipOutroStartMs > 1000L && !outroSkipped && dur > 15000L
+            && skipOutroStartMs < dur - 1000L && pos >= skipOutroStartMs && pos < dur - 1500L) {
+            outroSkipped = true;
+            player.seekTo(Math.max(0L, dur - 300L));
+            Toast.makeText(this, "已自动跳过片尾", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    /* ---------------- 音轨 / 字幕轨切换 ---------------- */
+    private void showTracksDialog() {
+        if (player == null) return;
+        Tracks tracks = player.getCurrentTracks();
+        final List<String> labels = new ArrayList<>();
+        final List<Runnable> actions = new ArrayList<>();
+
+        labels.add("自动选择音轨（默认）");
+        actions.add(() -> player.setTrackSelectionParameters(
+            player.getTrackSelectionParameters().buildUpon()
+                .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+                .build()
+        ));
+
+        int audioNo = 1;
+        for (final Tracks.Group g : tracks.getGroups()) {
+            if (g.getType() != C.TRACK_TYPE_AUDIO) continue;
+            for (int i = 0; i < g.length(); i++) {
+                if (!g.isTrackSupported(i)) continue;
+                Format f = g.getTrackFormat(i);
+                String label = "音轨 " + audioNo + formatSuffix(f);
+                labels.add(label);
+                final int trackIdx = i;
+                actions.add(() -> player.setTrackSelectionParameters(
+                    player.getTrackSelectionParameters().buildUpon()
+                        .setOverrideForType(new TrackSelectionOverride(g.getMediaTrackGroup(), trackIdx))
+                        .build()
+                ));
+                audioNo++;
+            }
+        }
+
+        int textNo = 1;
+        boolean hasText = false;
+        for (final Tracks.Group g : tracks.getGroups()) {
+            if (g.getType() != C.TRACK_TYPE_TEXT) continue;
+            for (int i = 0; i < g.length(); i++) {
+                if (!g.isTrackSupported(i)) continue;
+                hasText = true;
+                Format f = g.getTrackFormat(i);
+                String label = "字幕轨 " + textNo + formatSuffix(f);
+                labels.add(label);
+                final int trackIdx = i;
+                actions.add(() -> player.setTrackSelectionParameters(
+                    player.getTrackSelectionParameters().buildUpon()
+                        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                        .setOverrideForType(new TrackSelectionOverride(g.getMediaTrackGroup(), trackIdx))
+                        .build()
+                ));
+                textNo++;
+            }
+        }
+        if (hasText) {
+            labels.add("关闭字幕");
+            actions.add(() -> player.setTrackSelectionParameters(
+                player.getTrackSelectionParameters().buildUpon()
+                    .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                    .build()
+            ));
+        }
+
+        new AlertDialog.Builder(this)
+            .setTitle("音轨 / 字幕轨")
+            .setItems(labels.toArray(new String[0]), (dialog, which) -> {
+                try {
+                    actions.get(which).run();
+                    Toast.makeText(this, labels.get(which), Toast.LENGTH_SHORT).show();
+                } catch (Exception e) {
+                    Toast.makeText(this, "切换失败：" + e.getMessage(), Toast.LENGTH_SHORT).show();
+                }
+            })
+            .setNegativeButton("关闭", null)
+            .show();
+    }
+
+    private String formatSuffix(Format f) {
+        StringBuilder sb = new StringBuilder();
+        if (f.label != null && !f.label.isEmpty()) {
+            sb.append(" · ").append(f.label);
+        } else if (f.language != null && !f.language.isEmpty()) {
+            sb.append(" · ").append(f.language);
+        }
+        if (f.channelCount > 0) sb.append(" · ").append(f.channelCount).append("声道");
+        if (f.sampleMimeType != null) {
+            String m = f.sampleMimeType;
+            int slash = m.indexOf('/');
+            if (slash >= 0 && slash + 1 < m.length()) sb.append(" · ").append(m.substring(slash + 1));
+        }
+        return sb.toString();
+    }
+
+    /* ---------------- 外挂字幕 ---------------- */
+    private void pickSubtitleFile() {
+        try {
+            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("*/*");
+            startActivityForResult(Intent.createChooser(intent, "选择字幕文件（.srt / .ass / .vtt）"), REQ_SUBTITLE);
+        } catch (Exception e) {
+            Toast.makeText(this, "无法打开文件选择器：" + e.getMessage(), Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQ_SUBTITLE || resultCode != Activity.RESULT_OK || data == null) return;
+        Uri uri = data.getData();
+        if (uri == null || player == null) return;
+        String name = queryDisplayName(uri);
+        String mime = guessSubtitleMime(name);
+        applyExternalSubtitle(uri, mime, name);
+    }
+
+    private String queryDisplayName(Uri uri) {
+        String name = "外挂字幕";
+        Cursor c = null;
+        try {
+            c = getContentResolver().query(uri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null);
+            if (c != null && c.moveToFirst()) {
+                int idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                if (idx >= 0) {
+                    String n = c.getString(idx);
+                    if (n != null && !n.isEmpty()) name = n;
+                }
+            }
+        } catch (Exception ignored) {
+        } finally {
+            try { if (c != null) c.close(); } catch (Exception ignored) {}
+        }
+        return name;
+    }
+
+    private String guessSubtitleMime(String name) {
+        String low = name == null ? "" : name.toLowerCase();
+        if (low.endsWith(".vtt")) return MimeTypes.TEXT_VTT;
+        if (low.endsWith(".ass") || low.endsWith(".ssa")) return MimeTypes.TEXT_SSA;
+        if (low.endsWith(".ttml") || low.endsWith(".xml")) return "application/ttml+xml";
+        return MimeTypes.APPLICATION_SUBRIP;
+    }
+
+    private void applyExternalSubtitle(Uri uri, String mime, String name) {
+        try {
+            MediaItem cur = player.getCurrentMediaItem();
+            if (cur == null) return;
+            MediaItem.SubtitleConfiguration cfg = new MediaItem.SubtitleConfiguration.Builder(uri)
+                .setMimeType(mime)
+                .setLanguage("zh")
+                .setLabel(name)
+                .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
+                .build();
+            long pos = player.getCurrentPosition();
+            boolean playing = player.getPlayWhenReady();
+            MediaItem updated = cur.buildUpon()
+                .setSubtitleConfigurations(Collections.singletonList(cfg))
+                .build();
+            TrackSelectionParameters p = player.getTrackSelectionParameters().buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+                .build();
+            player.setTrackSelectionParameters(p);
+            player.setMediaItem(updated, pos);
+            player.prepare();
+            player.setPlayWhenReady(playing);
+            Toast.makeText(this, "已加载字幕：" + name, Toast.LENGTH_SHORT).show();
+        } catch (Exception e) {
+            Toast.makeText(this, "加载字幕失败：" + e.getMessage(), Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    /* ---------------- 手势 ---------------- */
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent ev) {
+        if (gestureDetector != null) {
+            int act = ev.getActionMasked();
+            if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) {
+                if (longPressBoost) {
+                    longPressBoost = false;
+                    if (player != null) {
+                        player.setPlaybackParameters(new PlaybackParameters(SPEEDS[speedIdx]));
+                    }
+                }
+            }
+            gestureDetector.onTouchEvent(ev);
+        }
+        return super.dispatchTouchEvent(ev);
     }
 
     private void showError(String msg) {
@@ -251,6 +607,29 @@ public class NativePlayerActivity extends AppCompatActivity {
     }
 
     @Override
+    public void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        // Android 8~11：按 Home 时进画中画（Android 12+ 用 autoEnterEnabled）
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            if (player != null && player.isPlaying()) {
+                try {
+                    enterPictureInPictureMode(new PictureInPictureParams.Builder()
+                        .setAspectRatio(new Rational(16, 9))
+                        .build());
+                } catch (Exception ignored) {
+                }
+            }
+        }
+    }
+
+    @Override
+    public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode, Configuration newConfig) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
+        if (topBar != null) topBar.setVisibility(isInPictureInPictureMode ? View.GONE : View.VISIBLE);
+        if (playerView != null) playerView.setUseController(!isInPictureInPictureMode);
+    }
+
+    @Override
     public void onBackPressed() {
         finishWithResult();
     }
@@ -267,6 +646,8 @@ public class NativePlayerActivity extends AppCompatActivity {
     @Override
     protected void onPause() {
         super.onPause();
+        boolean inPip = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode();
+        if (inPip) return; // 画中画小窗继续播放
         if (player != null) {
             resumeOnForeground = player.getPlayWhenReady() && player.getPlaybackState() != Player.STATE_ENDED;
             long pos = player.getCurrentPosition();
@@ -279,6 +660,10 @@ public class NativePlayerActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        if (handler != null) {
+            handler.removeCallbacksAndMessages(null);
+            handler = null;
+        }
         if (player != null) {
             player.release();
             player = null;

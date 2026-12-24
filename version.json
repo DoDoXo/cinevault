@@ -1,7 +1,7 @@
 {
-  "version": "2.4.2",
-  "nativeVersionCode": 226,
-  "notes": "1. 修复「一起看」时对方切集/开始播放，本端黑屏看不了（根因：入口 bundle 被加载了两份 React，路由一跳转就崩）\n2. 一起看语音升级：对方通话音量滑块（0~200%）、改走 WebAudio 输出（看视频后不再听不到对方）、加强回声消除、断线自动重连、挂断互相同步\n3. 首页/分类海报加载提速：图源预连接 + 空闲预取 + 图片缓存（回访/翻页秒开）",
+  "version": "2.5.0",
+  "nativeVersionCode": 227,
+  "notes": "1. 新增外挂字幕（网页 / Android 原生播放器均可）：支持 SRT / VTT / ASS，字号、时间延迟可调\n2. Android 原生播放器升级：音轨/字幕轨切换、外挂字幕、双击±10秒、长按2倍速、画中画、自动跳过片头片尾、HDR/杜比视界标识\n3. iOS PWA 优化：恢复 AirPlay 投屏、原生 HLS 不再强制 CORS、静音键下可出声、启动图防白闪、新版本更新提示、添加到主屏幕引导、毛玻璃降级更跟手\n4. 性能与体验：图片异步解码、语音/一起看常亮锁、页面 100dvh 适配",
   "apkUrl": "https://github.com/DoDoXo/cinevault/releases/download/latest-apk/CineVault-latest.apk",
   "apkMirrorUrl": "https://yingxia.cc.cd/api/proxy?url=https%3A%2F%2Fgithub.com%2FDoDoXo%2Fcinevault%2Freleases%2Fdownload%2Flatest-apk%2FCineVault-latest.apk"
 }

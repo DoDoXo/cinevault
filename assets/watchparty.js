@@ -1168,6 +1168,8 @@
       S.localStream = stream;
       S.micOn = true;
       S.muted = false;
+      try { if (navigator.audioSession) navigator.audioSession.type = 'play-and-record'; } catch (_) {}
+      try { window.__cvWake && window.__cvWake.acquire(); } catch (_) {}
       ensureAudioEl();
       const pc = ensurePC();
       if (!pc) {
@@ -1231,6 +1233,8 @@
     const had = S.micOn;
     S.micOn = false;
     S.muted = false;
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (_) {}
+    try { window.__cvWake && window.__cvWake.release(); } catch (_) {}
     updateMicUi();
     if (showToast && had) {
       wsSend({ type: 'rtc-bye' });

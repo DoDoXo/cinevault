@@ -156,6 +156,13 @@ public class NativeUiPlugin extends Plugin {
             }
             intent.putExtra(NativePlayerActivity.EXTRA_HEADERS_JSON, clean.toString());
         }
+        // 片头/片尾跳过点（毫秒）与自动跳过开关
+        Double skipIntroMs = call.getDouble("skipIntroEnd", 0.0);
+        Double skipOutroMs = call.getDouble("skipOutroStart", 0.0);
+        intent.putExtra(NativePlayerActivity.EXTRA_SKIP_INTRO_MS, Math.max(0L, Math.round(skipIntroMs != null ? skipIntroMs : 0.0)));
+        intent.putExtra(NativePlayerActivity.EXTRA_SKIP_OUTRO_START_MS, Math.max(0L, Math.round(skipOutroMs != null ? skipOutroMs : 0.0)));
+        intent.putExtra(NativePlayerActivity.EXTRA_AUTO_SKIP_INTRO, Boolean.TRUE.equals(call.getBoolean("autoSkipIntro", false)));
+        intent.putExtra(NativePlayerActivity.EXTRA_AUTO_SKIP_OUTRO, Boolean.TRUE.equals(call.getBoolean("autoSkipOutro", false)));
         startActivityForResult(call, intent, "onNativePlayerResult");
     }
 

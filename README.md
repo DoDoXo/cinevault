@@ -6,7 +6,7 @@
 
 ## 当前版本
 
-- 版本号唯一来源：`version.json`（当前 `2.3.1`，`nativeVersionCode 221`）
+- 版本号唯一来源：`version.json`（当前 `2.5.0`，`nativeVersionCode 227`）
 - `scripts/sync-version.mjs` 会把版本号同步到 `package.json`、`package-lock.json`、`android/app/build.gradle`
 - 修改版本时只改 `version.json`，然后执行 `npm run sync:version`
 
@@ -15,10 +15,12 @@
 | 路径 | 说明 |
 | --- | --- |
 | `index.html` / `assets/` | 构建后的 Web / PWA 成品，入口与懒加载脚本使用内容哈希命名 |
-| `sw.js` | Service Worker，当前缓存名 `lumiere-shell-v46`，静态资源网络优先、版本清单不缓存 |
+| `assets/subtitle.js` | 外挂字幕（SRT / VTT / ASS）：播放器内注入「字幕」按钮，字号/延迟可调 |
+| `assets/enhance.js` | 平台增强：iOS 标记与毛玻璃降级、audioSession、SW 更新提示、添加到主屏幕引导、Wake Lock 封装 |
+| `sw.js` | Service Worker，当前缓存名 `lumiere-shell-v52`，静态资源网络优先、版本清单不缓存 |
 | `offline.html` | 离线兜底页，使用相对路径回连当前站点 |
 | `version.json` | 版本与 APK 更新地址清单 |
-| `android/` | Capacitor Android 原生工程、NativeUi 插件、Media3 原生播放器 |
+| `android/` | Capacitor Android 原生工程、NativeUi 插件、Media3 原生播放器（音轨/字幕轨切换、外挂字幕、双击±10s、长按2×、画中画、片头片尾跳过） |
 | `scripts/sync-www.mjs` | 把静态资源复制到 `www/` 供 Capacitor 同步 |
 | `scripts/sync-version.mjs` | 统一同步各处版本号 |
 | `.github/workflows/android-apk.yml` | 自动构建、签名、发布 APK 与 SHA-256 校验文件 |
