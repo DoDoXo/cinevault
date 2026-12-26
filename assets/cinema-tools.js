@@ -92,7 +92,7 @@
       '.cvct-btn.primary{background:#ffffff;border-color:#ffffff;color:#07090f;font-weight:700}',
       '.cvct-btn small{font-size:11.5px;color:#8e9ab0;font-weight:400}',
       '.cvct-btn.primary small{color:#3a4354}',
-      '.cvct-hud{position:fixed;z-index:12055;top:calc(env(safe-area-inset-top,0px) + 56px);left:calc(env(safe-area-inset-left,0px) + 12px);width:min(286px,calc(100vw - 24px));background:rgba(7,9,15,.88);border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:11px 12px;color:#e8edf7;font:11.5px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:0 12px 36px rgba(0,0,0,.55)}',
+      '.cvct-hud{position:fixed;z-index:12055;top:calc(env(safe-area-inset-top,0px) + 56px);left:calc(env(safe-area-inset-left,0px) + 12px);width:min(272px,calc(100vw - 110px));background:rgba(7,9,15,.88);border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:11px 12px;color:#e8edf7;font:11.5px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:0 12px 36px rgba(0,0,0,.55)}',
       '.cvct-hud-hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;font-weight:650;font-size:12px;color:#fff}',
       '.cvct-hud-row{display:flex;justify-content:space-between;gap:8px;border-top:1px solid rgba(255,255,255,.06);padding:3px 0}',
       '.cvct-hud-row span:first-child{color:#8f9bb0}',
@@ -171,7 +171,16 @@
         var pushBtn = document.createElement('button');
         pushBtn.type = 'button';
         pushBtn.className = 'cvct-btn primary';
-        pushBtn.innerHTML = '<span>推送到电脑版 VisionMPV 播放<br><small>' + vmpvCfg.origin + '</small></span><span>→</span>';
+        var pushLeft = document.createElement('span');
+        pushLeft.textContent = '推送到电脑版 VisionMPV 播放';
+        var pushSub = document.createElement('small');
+        pushSub.style.display = 'block';
+        pushSub.textContent = vmpvCfg.origin;
+        pushLeft.appendChild(pushSub);
+        var pushArr = document.createElement('span');
+        pushArr.textContent = '→';
+        pushBtn.appendChild(pushLeft);
+        pushBtn.appendChild(pushArr);
         pushBtn.addEventListener('click', function () {
           pushBtn.disabled = true;
           fetch(vmpvCfg.origin.replace(/\/+$/, '') + '/api/v1/ai/watch', {
@@ -243,7 +252,7 @@
       var engine = st.engine || (src.indexOf('blob:') === 0 ? 'hls.js (MSE/MMS)' : /\.m3u8/i.test(src) ? 'Apple AVFoundation' : 'HTML5 Direct');
       rows.push(['播放内核', engine]);
       rows.push(['传输通路', st.proxied || src.indexOf('/api/proxy') >= 0 ? '同源边缘代理' : '片源直连']);
-      if (st.bitrate) rows.push(['估算码率', (st.bitrate / 1e6).toFixed(2) + ' Mbps']);
+      if (st.bitrate > 50000) rows.push(['估算码率', (st.bitrate / 1e6).toFixed(2) + ' Mbps']);
       if (st.qualityLabel) rows.push(['画质标签', st.qualityLabel]);
       var bufAhead = 0;
       try {
@@ -405,9 +414,9 @@
         '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px">' +
           '<span style="color:#9aa5b8">音频延迟（蓝牙校准）</span>' +
           '<div style="display:flex;align-items:center;gap:6px">' +
-            '<button type="button" class="cvct-pill" id="cvct-d-">-25ms</button>' +
+            '<button type="button" class="cvct-pill" id="cvct-dminus">-25ms</button>' +
             '<span id="cvct-dval" style="min-width:46px;text-align:center">' + dsp.delayMs + 'ms</span>' +
-            '<button type="button" class="cvct-pill" id="cvct-d+">+25ms</button>' +
+            '<button type="button" class="cvct-pill" id="cvct-dplus">+25ms</button>' +
           '</div>' +
         '</div>' +
         '<div id="cvct-dsp-note" style="font-size:11px;color:#8e9ab0">提示：未开启时零介入音频管线；iOS 原生全屏由系统 AVPlayer 直接输出。</div>';
@@ -432,10 +441,10 @@
       dspBox.querySelector('#cvct-drc').addEventListener('click', function () {
         if (window.__cvAudioDsp) refreshDsp(window.__cvAudioDsp.update({ nightDrc: !window.__cvAudioDsp.getState().nightDrc }, v));
       });
-      dspBox.querySelector('#cvct-d-').addEventListener('click', function () {
+      dspBox.querySelector('#cvct-dminus').addEventListener('click', function () {
         if (window.__cvAudioDsp) refreshDsp(window.__cvAudioDsp.update({ delayMs: window.__cvAudioDsp.getState().delayMs - 25 }, v));
       });
-      dspBox.querySelector('#cvct-d+').addEventListener('click', function () {
+      dspBox.querySelector('#cvct-dplus').addEventListener('click', function () {
         if (window.__cvAudioDsp) refreshDsp(window.__cvAudioDsp.update({ delayMs: window.__cvAudioDsp.getState().delayMs + 25 }, v));
       });
 

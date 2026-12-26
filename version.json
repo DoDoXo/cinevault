@@ -1,7 +1,7 @@
 {
   "version": "2.7.0",
   "nativeVersionCode": 250,
-  "assetVersion": 271,
+  "assetVersion": 272,
   "notes": "1. Vision T4 扩展源桥（兼容 VisionMPV 开源伴随插件）：支持扫码配对 JSON 或手动登记局域网 T4 Bridge 与令牌，一键导入高码率扩展源，并支持片源冷却重置与并发测速\n2. NAS 影库海报墙升级：支持多服务器档案与聚合海报墙、AList/OpenList .strm 直链直播、Jellyfin/Emby 播放进度与已看状态双向回写，以及可选 TMDB 海报补全与待匹配体检\n3. 双语/HDR/在线字幕与 WebAudio 影院音效：外挂字幕支持主副双语同屏（含 iOS 原生全屏双语 <track>）、HDR 柔光护眼模式与在线搜字幕；新增按需 WebAudio 耳机虚拟环绕、蓝牙音频延迟校准与夜间防炸音\n4. 手机扫码遥控与 Siri 快捷指令：复用同源 Cloudflare 房间实现纯前端二维码扫码遥控大屏与搜片推播；新增 Siri 快捷指令深链（继续观看/今晚看什么/搜片）\n5. 观影效率与安卓原生增强：新增实时媒体信息 HUD（含 Android Media3 编码/码率/丢帧/缓存弹窗）、断流原地续播防误标已看完、单剧偏好/音轨语言记忆、AB 循环、场景书签、今晚看什么随机挑片、隐藏片单云同步，以及专业影院外播菜单（Infuse / VisionMPV / VLC / .m3u / .strm 导出）",
   "apkUrl": "https://github.com/DoDoXo/cinevault/releases/download/latest-apk/CineVault-latest.apk",
   "apkMirrorUrl": "https://yingxia.cc.cd/api/proxy?url=https%3A%2F%2Fgithub.com%2FDoDoXo%2Fcinevault%2Freleases%2Fdownload%2Flatest-apk%2FCineVault-latest.apk"
