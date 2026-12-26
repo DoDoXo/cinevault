@@ -87,6 +87,7 @@
     try {
       scanAndCollect();
       window.addEventListener('scroll', () => schedule(280), { passive: true });
+      window.addEventListener('cv:route', () => schedule(480));
       window.addEventListener('hashchange', () => schedule(480));
       schedule(420);
     } catch (_) {}

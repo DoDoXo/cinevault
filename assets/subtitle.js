@@ -440,9 +440,29 @@
       if (root) { root = null; els = {}; bindVideoEvents(null); stopTicker(); }
     }
   }
+  function installRouteHook() {
+    if (window.__cvRouteHooked) return;
+    window.__cvRouteHooked = true;
+    var fire = function () { try { window.dispatchEvent(new Event('cv:route')); } catch (_) {} };
+    ['pushState', 'replaceState'].forEach(function (fn) {
+      try {
+        var orig = history[fn];
+        if (typeof orig === 'function') {
+          history[fn] = function () { var r = orig.apply(this, arguments); fire(); return r; };
+        }
+      } catch (_) {}
+    });
+    window.addEventListener('hashchange', fire);
+    window.addEventListener('popstate', fire);
+  }
   function boot() {
+    installRouteHook();
     syncRoute();
-    window.addEventListener('hashchange', syncRoute);
+    window.addEventListener('cv:route', function () {
+      syncRoute();
+      setTimeout(syncRoute, 120);
+      setTimeout(syncRoute, 400);
+    });
   }
   if (document.body) boot();
   else document.addEventListener('DOMContentLoaded', boot, { once: true });

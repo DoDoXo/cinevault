@@ -585,9 +585,31 @@
       stopSettingsMo();
     }
   }
+  function installRouteHook() {
+    if (window.__cvRouteHooked) return;
+    window.__cvRouteHooked = true;
+    var fire = function () { try { window.dispatchEvent(new Event('cv:route')); } catch (_) {} };
+    ['pushState', 'replaceState'].forEach(function (fn) {
+      try {
+        var orig = history[fn];
+        if (typeof orig === 'function') {
+          history[fn] = function () { var r = orig.apply(this, arguments); fire(); return r; };
+        }
+      } catch (_) {}
+    });
+    window.addEventListener('hashchange', fire);
+    window.addEventListener('popstate', fire);
+  }
   function boot() {
+    installRouteHook();
     syncSettingsObserver();
-    window.addEventListener('hashchange', function () { draftCode = code; syncSettingsObserver(); setTimeout(syncSettingsObserver, 200); applyPendingIfSafe(); });
+    window.addEventListener('cv:route', function () {
+      draftCode = code;
+      syncSettingsObserver();
+      setTimeout(syncSettingsObserver, 180);
+      setTimeout(syncSettingsObserver, 480);
+      applyPendingIfSafe();
+    });
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) flushOnHide();
       else { syncSettingsObserver(); if (code && status.kind !== 'err') { if (!pushing) void doSync(false); } applyPendingIfSafe(); }

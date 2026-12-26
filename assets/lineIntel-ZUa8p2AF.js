@@ -1,5 +1,5 @@
-import{r as w,L as K,y as P,o as U,n as F}from"./index-LbQbQm_Y.js?v=260";
-import{resolveKanjuUrl as __resolveKanjuUrl}from"./kanju-C7v9K2mP.js?v=260";
+import{r as w,L as K,y as P,o as U,n as F}from"./index-LbQbQm_Y.js?v=261";
+import{resolveKanjuUrl as __resolveKanjuUrl}from"./kanju-C7v9K2mP.js?v=261";
 const Q=[
 {re:/4k|2160p?|3840\s*[x×]\s*\d+|4096\s*[x×]\s*\d+|uhd/i,label:"4K",rank:6},
 {re:/2k|1440p?|2560\s*[x×]\s*\d+|qhd/i,label:"2K",rank:5},

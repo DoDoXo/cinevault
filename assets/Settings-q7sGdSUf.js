@@ -1,5 +1,5 @@
-import{n as z,at as k,o as P,b as G,r as j,j as e,t as m,u as te,I as O,au as S,z as ne,av as ie,aw as le,d as M,ax as re,aK as useLayout,aL as setLayoutPref}from"./index-LbQbQm_Y.js?v=260";
-import{p as ce}from"./danmaku-EDh-fAv1.js?v=260";
+import{n as z,at as k,o as P,b as G,r as j,j as e,t as m,u as te,I as O,au as S,z as ne,av as ie,aw as le,d as M,ax as re,aK as useLayout,aL as setLayoutPref}from"./index-LbQbQm_Y.js?v=261";
+import{p as ce}from"./danmaku-EDh-fAv1.js?v=261";
 function oe(){return{app:"CineVault",version:1,exportedAt:Date.now(),settings:P(k.settings,{}),sites:P(k.sites,[]),favorites:P(k.favorites,[]),history:P(k.history,[]),searchHistory:P(k.searchHistory,[])}}
 function de(){const n=JSON.stringify(oe(),null,2),a=new Blob([n],{type:"application/json"}),t=URL.createObjectURL(a),d=document.createElement("a");d.href=t,d.download=`cinevault-backup-${new Date().toISOString().slice(0,10)}.json`,d.click(),setTimeout(()=>URL.revokeObjectURL(t),3e3)}
 function he(n){const a=JSON.parse(n);if((a?.app!=="CineVault"&&a?.app!=="LUMIERE")||!a.settings)throw new Error("不是幕境的备份文件");return a}

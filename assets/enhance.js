@@ -22,6 +22,28 @@
     html.dataset.standalone = standalone ? '1' : '0';
   } catch (_) {}
 
+  /* ---------- 统一 SPA 路由变更事件（覆盖 React Router history.pushState / replaceState / hashchange / popstate） ---------- */
+  if (!window.__cvRouteHooked) {
+    window.__cvRouteHooked = true;
+    var fireRoute = function () {
+      try { window.dispatchEvent(new Event('cv:route')); } catch (_) {}
+    };
+    ['pushState', 'replaceState'].forEach(function (fn) {
+      try {
+        var orig = history[fn];
+        if (typeof orig === 'function') {
+          history[fn] = function () {
+            var ret = orig.apply(this, arguments);
+            fireRoute();
+            return ret;
+          };
+        }
+      } catch (_) {}
+    });
+    window.addEventListener('hashchange', fireRoute);
+    window.addEventListener('popstate', fireRoute);
+  }
+
   /* ---------- audioSession：iPhone 静音键下也能出声 ---------- */
   try {
     if (navigator.audioSession) navigator.audioSession.type = 'playback';

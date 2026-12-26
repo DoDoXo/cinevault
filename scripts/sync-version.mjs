@@ -72,6 +72,15 @@ for (const fname of assetFiles) {
   let newTxt = oldTxt.replace(/((?:\.\/|assets\/)[A-Za-z0-9._-]+\.(?:js|css))\?v=\d+/g, `$1?v=${assetVersion}`);
   if (fname.startsWith("index-")) {
     newTxt = newTxt.replace(/const CV_CUR_VER="[^"]+"/, `const CV_CUR_VER="${version}"`);
+    newTxt = newTxt.replace(/（当前 v\d+\.\d+\.\d+）/g, `（当前 v${version}）`);
+  }
+  if (fname.startsWith("Player-")) {
+    newTxt = newTxt.replace(/幕境 LUMIÈRE · v\d+\.\d+\.\d+/g, `幕境 LUMIÈRE · v${version}`);
+  }
+  if (fname.startsWith("Settings-")) {
+    newTxt = newTxt.replace(/Liquid Glass UI · v\d+\.\d+\.\d+/g, `Liquid Glass UI · v${version}`);
+    newTxt = newTxt.replace(/当前已是最新版本（v\d+\.\d+\.\d+）/g, `当前已是最新版本（v${version}）`);
+    newTxt = newTxt.replace(/版本 \d+\.\d+\.\d+ · React/g, `版本 ${version} · React`);
   }
   if (checkOnly) {
     if (newTxt !== oldTxt) errors.push(`assets/${fname} 的资源 ?v= 或版本号未与 version.json 对齐`);

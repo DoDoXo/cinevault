@@ -451,9 +451,29 @@
       state.panelOpen = false;
     }
   }
+  function installRouteHook() {
+    if (window.__cvRouteHooked) return;
+    window.__cvRouteHooked = true;
+    var fire = function () { try { window.dispatchEvent(new Event('cv:route')); } catch (_) {} };
+    ['pushState', 'replaceState'].forEach(function (fn) {
+      try {
+        var orig = history[fn];
+        if (typeof orig === 'function') {
+          history[fn] = function () { var r = orig.apply(this, arguments); fire(); return r; };
+        }
+      } catch (_) {}
+    });
+    window.addEventListener('hashchange', fire);
+    window.addEventListener('popstate', fire);
+  }
   function boot() {
+    installRouteHook();
     syncRoute();
-    window.addEventListener('hashchange', syncRoute);
+    window.addEventListener('cv:route', function () {
+      syncRoute();
+      setTimeout(syncRoute, 120);
+      setTimeout(syncRoute, 400);
+    });
     // 视频 src 改变时刷新按钮可见性
     document.addEventListener('loadstart', function (e) {
       if (e.target && e.target.tagName === 'VIDEO') setTimeout(function () { ensure(); updateUi(); tryAutoApply(); }, 60);

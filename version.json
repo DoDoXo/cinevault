@@ -1,7 +1,7 @@
 {
   "version": "2.6.0",
   "nativeVersionCode": 240,
-  "assetVersion": 260,
+  "assetVersion": 261,
   "notes": "1. 安卓原生播放器深度修复：修正自动跳过片头判断反转问题；点击顶部返回/音轨/字幕按钮与进度栏不再误触发快进快退；播放重试完整保留外挂字幕，并修复 content:// 外挂字幕加载；512MB 缓存自动跳过 m3u8 清单与时效签名链接；全局复用 OkHttp 连接池，搜片与升级更省电流畅\n2. 播放与广告/字幕修复：修复 m3u8 广告过滤 #EXT-X-KEY 与 #EXT-X-CUE-OUT 规则；修复含英文逗号的 ASS 外挂字幕丢行问题，并移除后台常驻 120ms 定时器；详情页预热不再通过 no-cors 偷跑整段视频流量\n3. 首屏加载与离线缓存重构：8 个扩展脚本改为 defer 非阻塞加载；Service Worker 完整对齐入口版本缓存、限制跨站图片配额防 iOS 驱逐、版本化资源走 Cache-First 秒开\n4. 跨端同步与安全加固：跨端同步改为原地实时刷新收藏与进度（不再粗暴重载页面）；一起看 Worker 启用 Web Push 端点白名单、同源通知校验与 WebSocket 帧大小限制\n5. 体验与高画质：统一外挂字幕/清晰度面板为 Apple TV+ 黑曜纯白风并消除双更新弹窗；优化 iOS 缓冲安全阈值、宽银幕 1080P 最佳清晰度兜底、连续超时片源自动短冷却，并打通安卓局域网 HTTP NAS 原生直连",
   "apkUrl": "https://github.com/DoDoXo/cinevault/releases/download/latest-apk/CineVault-latest.apk",
   "apkMirrorUrl": "https://yingxia.cc.cd/api/proxy?url=https%3A%2F%2Fgithub.com%2FDoDoXo%2Fcinevault%2Freleases%2Fdownload%2Flatest-apk%2FCineVault-latest.apk"
