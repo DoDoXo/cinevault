@@ -1,5 +1,5 @@
-import{aG as $,aH as D,u as T,b as A,r as N,j as s,I as b,ax as E,t as x}from"./index-LbQbQm_Y.js?v=271";
-import{q as parseQuality}from"./quality-CYgpYXzP.js?v=271";
+import{aG as $,aH as D,u as T,b as A,r as N,j as s,I as b,ax as E,t as x}from"./index-LbQbQm_Y.js?v=272";
+import{q as parseQuality}from"./quality-CYgpYXzP.js?v=272";
 
 const LS_SERVERS="cv.nas.servers.v1",LS_TMDB="cv.tmdbMeta.v1";
 function I(a){return`Basic ${btoa(`${a.user}:${a.pass}`)}`}
