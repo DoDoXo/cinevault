@@ -1,5 +1,5 @@
-import{aG as $,aH as D,u as T,b as A,r as N,j as s,I as b,ax as E,t as x}from"./index-LbQbQm_Y.js?v=270";
-import{q as parseQuality}from"./quality-CYgpYXzP.js?v=270";
+import{aG as $,aH as D,u as T,b as A,r as N,j as s,I as b,ax as E,t as x}from"./index-LbQbQm_Y.js?v=271";
+import{q as parseQuality}from"./quality-CYgpYXzP.js?v=271";
 
 const LS_SERVERS="cv.nas.servers.v1",LS_TMDB="cv.tmdbMeta.v1";
 function I(a){return`Basic ${btoa(`${a.user}:${a.pass}`)}`}
@@ -271,7 +271,7 @@ return s.jsxs("div",{className:"page",children:[
   s.jsxs("div",{className:"glass-panel",style:{padding:16,marginBottom:14},children:[
     s.jsxs("div",{className:"field",children:[
       s.jsx("label",{children:"协议"}),
-      s.jsx("div",{className:"chips",children:["webdav","jellyfin","emby"].map(e=>s.jsx("button",{className:`chip ${t.type===e?"active":""}`,onClick:()=>l({...t,type:e}),children:e==="webdav"?"WebDAV / AList (.strm)":e==="jellyfin"?"Jellyfin":"Emby"},e))})]}),
+      s.jsx("div",{className:"chips",style:{flexWrap:"wrap"},children:["webdav","jellyfin","emby"].map(e=>s.jsx("button",{className:`chip ${t.type===e?"active":""}`,onClick:()=>l({...t,type:e}),children:e==="webdav"?"WebDAV / AList (.strm)":e==="jellyfin"?"Jellyfin":"Emby"},e))})]}),
     s.jsxs("div",{className:"row",style:{gap:10},children:[
       s.jsxs("div",{className:"field",style:{width:"34%"},children:[s.jsx("label",{children:"备注名称"}),s.jsx("input",{className:"input",placeholder:"客厅 NAS",value:t.label||"",onChange:e=>l({...t,label:e.target.value})})]}),
       s.jsxs("div",{className:"field grow",children:[s.jsx("label",{children:"服务器地址"}),s.jsx("input",{className:"input",placeholder:t.type==="webdav"?"https://nas.example.com/dav":"http://192.168.1.10:8096",value:t.url,autoCapitalize:"off",autoCorrect:"off",onChange:e=>l({...t,url:e.target.value})})]})]}),
