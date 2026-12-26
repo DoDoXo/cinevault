@@ -168,6 +168,53 @@
   var els = {};
   var tickTimer = null;
   var boundVideo = null;
+  var nativeTrackUrl = '';
+
+  function fmtVttTime(sec) {
+    var t = Math.max(0, Number(sec) || 0);
+    var h = Math.floor(t / 3600);
+    var m = Math.floor((t % 3600) / 60);
+    var s = Math.floor(t % 60);
+    var ms = Math.round((t - Math.floor(t)) * 1000);
+    if (ms >= 1000) { s += 1; ms -= 1000; }
+    return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s + '.' + String(ms).padStart(3, '0');
+  }
+  function clearNativeTrack(v) {
+    try {
+      if (nativeTrackUrl) { URL.revokeObjectURL(nativeTrackUrl); nativeTrackUrl = ''; }
+      var vid = v || getVideo();
+      if (!vid) return;
+      var olds = vid.querySelectorAll('track.cvsub-native-track');
+      for (var i = 0; i < olds.length; i++) olds[i].remove();
+    } catch (_) {}
+  }
+  function syncNativeTrack() {
+    try {
+      var vid = getVideo();
+      clearNativeTrack(vid);
+      if (!vid || !cues.length) return;
+      var lines = ['WEBVTT', ''];
+      for (var i = 0; i < cues.length; i++) {
+        var s = cues[i].s + S.offset;
+        var e = cues[i].e + S.offset;
+        if (e <= 0) continue;
+        lines.push(fmtVttTime(Math.max(0, s)) + ' --> ' + fmtVttTime(e));
+        lines.push(cues[i].text);
+        lines.push('');
+      }
+      var blob = new Blob([lines.join('\n')], { type: 'text/vtt;charset=utf-8' });
+      nativeTrackUrl = URL.createObjectURL(blob);
+      var tr = document.createElement('track');
+      tr.className = 'cvsub-native-track';
+      tr.kind = 'subtitles';
+      tr.srclang = 'zh';
+      tr.label = fileName || '外挂字幕';
+      tr.src = nativeTrackUrl;
+      tr.default = true;
+      vid.appendChild(tr);
+      try { if (tr.track) tr.track.mode = 'showing'; } catch (_) {}
+    } catch (_) {}
+  }
 
   function stopTicker() {
     if (tickTimer) { clearInterval(tickTimer); tickTimer = null; }
@@ -228,6 +275,7 @@
         // 切集/换源：旧字幕时间轴不一致，自动卸载
         cues = []; fileName = ''; lastCueIdx = -1; renderedIdx = -1;
         els.layer.classList.remove('show');
+        clearNativeTrack(v);
         stopTicker();
         updateUi();
       }
@@ -295,6 +343,7 @@
         var v = getVideo();
         currentSrc = v ? (v.currentSrc || v.src || '') : '';
         updateUi();
+        syncNativeTrack();
         syncTicker();
         toast('已加载字幕：' + file.name + '（' + cues.length + ' 条）');
         renderTick();
@@ -310,6 +359,7 @@
     cues = []; fileName = ''; renderedIdx = -1; lastCueIdx = -1;
     if (els.line) els.line.textContent = '';
     if (els.layer) els.layer.classList.remove('show');
+    clearNativeTrack();
     stopTicker();
     updateUi();
     toast('已关闭外挂字幕');
@@ -373,6 +423,7 @@
       else if (act === 'off+') S.offset = Math.round((S.offset + 0.5) * 10) / 10;
       save();
       updateUi();
+      if (act === 'off-' || act === 'off+') syncNativeTrack();
       renderedIdx = -2;
       renderTick();
     });
@@ -386,7 +437,9 @@
     };
     root = player;
     player.appendChild(layer);
-    player.appendChild(btn);
+    var slot = player.querySelector('#cv-ios-tools-slot');
+    if (slot) slot.appendChild(btn);
+    else player.appendChild(btn);
     player.appendChild(panel);
     player.appendChild(toastEl);
     updateUi();

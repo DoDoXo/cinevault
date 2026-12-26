@@ -1,6 +1,6 @@
-import{r as t,j as e,G as ne,u as re,a as le,b as ie,s as oe,i as ce,t as de,c as he,d as U,f as me,m as V,I as u,P as ue}from"./index-LbQbQm_Y.js?v=261";
-import{r as F}from"./alts-C2DMXOcl.js?v=261";
-import{q as J}from"./quality-CYgpYXzP.js?v=261";
+import{r as t,j as e,G as ne,u as re,a as le,b as ie,s as oe,i as ce,t as de,c as he,d as U,f as me,m as V,I as u,P as ue}from"./index-LbQbQm_Y.js?v=262";
+import{r as F}from"./alts-C2DMXOcl.js?v=262";
+import{q as J}from"./quality-CYgpYXzP.js?v=262";
 const pe={bendMode:"radial",borderColor:"#000000",borderAlpha:0,borderWidth:.95,outlineColor:"#000000",outlineAlpha:0,outlineWidth:.1,frostMix:1,frostEdge:1,saturation:1.5,refraction:1,bendDepth:.7,bendCurve:12,dispersion:0,magnify:0,light:0,cursorLight:!1,shadow:0},xe="0 16.5px 36px rgba(0, 0, 0, 0.08), 0 26.4px 55.9px rgba(0, 0, 0, 0.08)",Q=.85,p={tintColor:"#282828",tint:.62,borderColor:"#ffffff",borderAlpha:.45,outlineColor:"#000000",outlineAlpha:.17},fe=3,ge={clear:"border border-transparent bg-white/(--glass-card-tint) text-neutral-900 backdrop-blur-(--glass-card-blur) backdrop-saturate-150 dark:border-white/45 dark:bg-[#282828]/(--glass-card-tint-dark) dark:text-white data-[glass-tone=dark]:text-white data-[glass-tone=light]:text-neutral-900",tinted:""};
 function be({children:$,material:w="clear",tint:n,blur:r=fe,live:y=!1,optics:l,className:C="",style:d,...c}){
 const j=/(^|\s)!?rounded-/.test(C)?"":"rounded-[28px]",x={"--glass-card-tint":`${Math.min(1,Math.max(0,n??Q))*100}%`,"--glass-card-tint-dark":`${Math.min(1,Math.max(0,n??p.tint))*100}%`,"--glass-card-blur":`${Math.max(0,r)}px`},S=t.useMemo(()=>({...pe,...l,dark:{tintColor:p.tintColor,tint:n??p.tint,borderColor:l?.borderColor??p.borderColor,borderAlpha:l?.borderAlpha??p.borderAlpha,outlineColor:l?.outlineColor??p.outlineColor,outlineAlpha:l?.outlineAlpha??p.outlineAlpha,...l?.dark}}),[l,n]);

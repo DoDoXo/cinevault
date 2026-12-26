@@ -82,12 +82,14 @@
     step();
   }
 
-  // 路由变化：从播放页返回其他页面时强制复位
-  window.addEventListener('hashchange', function () {
+  // 路由变化：从播放页返回其他页面时强制复位（兼容 hashchange 与 SPA pushState cv:route）
+  function onRouteCheck() {
     var prev = lastHash;
     lastHash = location.hash || '#/';
     if (isPlay(prev) && !isPlay(lastHash)) resetAfterPlayer();
-  });
+  }
+  window.addEventListener('hashchange', onRouteCheck);
+  window.addEventListener('cv:route', onRouteCheck);
 
   function onResume() {
     clearTimeout(resumeTimer);

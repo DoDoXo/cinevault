@@ -287,7 +287,9 @@
 
     state.root = player;
     state.els = { btn: btn, panel: panel, toast: toastEl };
-    player.appendChild(btn);
+    var slot = player.querySelector('#cv-ios-tools-slot');
+    if (slot) slot.appendChild(btn);
+    else player.appendChild(btn);
     player.appendChild(panel);
     player.appendChild(toastEl);
   }

@@ -490,3 +490,118 @@ html[data-ios="1"] img{content-visibility:auto;contain-intrinsic-size:120px 180p
   .cv-upd-head h3{font-size:16px!important}
   .cv-upd-actions .btn{min-height:40px!important}
 }
+
+/* ---------------- iOS 系统原生播放模式（Apple TV+ 静奢黑曜布局） ---------------- */
+.player.ios-native-mode{
+  position:fixed;inset:0;width:100%;height:100dvh;
+  display:flex;flex-direction:column;
+  background:#07090f;color:#f5f7fb;
+  overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;
+  touch-action:pan-y;
+}
+.player.ios-native-mode .ios-native-head{
+  flex:0 0 auto;
+  display:flex;align-items:center;gap:10px;
+  padding:calc(10px + env(safe-area-inset-top,0px)) calc(14px + env(safe-area-inset-right,0px)) 10px calc(14px + env(safe-area-inset-left,0px));
+  background:rgba(7,9,15,.94);
+  border-bottom:1px solid rgba(255,255,255,.07);
+}
+.player.ios-native-mode .ios-native-ttl{
+  flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;
+}
+.player.ios-native-mode .ios-native-ttl b{
+  font-size:15px;font-weight:650;color:#fff;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.player.ios-native-mode .ios-native-ttl span{
+  font-size:11.5px;color:#98a3b6;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.player.ios-native-mode .ios-native-stage{
+  flex:0 0 auto;position:relative;width:100%;background:#000;
+  border-bottom:1px solid rgba(255,255,255,.08);
+}
+.player.ios-native-mode video{
+  position:relative!important;inset:auto!important;
+  width:100%!important;height:auto!important;
+  aspect-ratio:16/9;max-height:48dvh;
+  opacity:1!important;object-fit:contain!important;
+  background:#000;display:block;filter:none!important;
+}
+.player.ios-native-mode .ios-native-loading{
+  position:absolute;inset:0;z-index:4;pointer-events:none;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+  background:rgba(0,0,0,.45);color:#e4e9f2;font-size:12.5px;
+}
+.player.ios-native-mode .ios-native-deck{
+  flex:1 0 auto;display:flex;flex-direction:column;gap:14px;
+  padding:16px calc(16px + env(safe-area-inset-right,0px)) calc(32px + env(safe-area-inset-bottom,0px)) calc(16px + env(safe-area-inset-left,0px));
+}
+.player.ios-native-mode .ios-native-cta-row{
+  display:flex;align-items:center;gap:10px;
+}
+.player.ios-native-mode .ios-native-primary{
+  flex:1;min-height:46px;padding:0 18px;border:0;border-radius:14px;
+  background:#ffffff;color:#07090f;
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  font-size:14.5px;font-weight:700;letter-spacing:.01em;cursor:pointer;
+}
+.player.ios-native-mode .ios-native-primary:active{transform:scale(.98);opacity:.9}
+.player.ios-native-mode .ios-native-tools{
+  display:flex;flex-wrap:wrap;align-items:center;gap:8px;
+}
+.player.ios-native-mode .ios-native-slot{
+  display:contents;
+}
+.player.ios-native-mode .ios-native-pill{
+  min-height:36px;padding:0 13px;border-radius:999px;
+  background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);
+  color:#e8edf7;font-size:12.5px;font-weight:500;
+  display:inline-flex;align-items:center;gap:6px;cursor:pointer;
+}
+.player.ios-native-mode .ios-native-pill:active{background:rgba(255,255,255,.15)}
+.player.ios-native-mode .ios-native-eps{
+  display:flex;flex-direction:column;gap:10px;
+  padding:14px;border-radius:16px;
+  background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);
+}
+.player.ios-native-mode .ios-native-eps-hd{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  font-size:13px;font-weight:600;color:#eef2f9;
+}
+.player.ios-native-mode .ios-native-more-link{
+  border:0;background:transparent;color:#9aa5b8;font-size:12px;cursor:pointer;padding:2px 0;
+}
+.player.ios-native-mode .ios-native-ep-strip{
+  display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;
+  -webkit-overflow-scrolling:touch;scrollbar-width:none;
+}
+.player.ios-native-mode .ios-native-ep-strip::-webkit-scrollbar{display:none}
+.player.ios-native-mode .ios-native-ep{
+  flex:0 0 auto;min-width:58px;height:36px;padding:0 12px;border-radius:10px;
+  background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);
+  color:#d7deeb;font-size:12.5px;font-weight:500;cursor:pointer;
+}
+.player.ios-native-mode .ios-native-ep.active{
+  background:#ffffff;border-color:#ffffff;color:#07090f;font-weight:700;
+}
+.player.ios-native-mode .ios-native-hint{
+  font-size:11.5px;line-height:1.5;color:#7f8b9e;text-align:center;margin-top:4px;
+}
+.player.ios-native-mode .cvsub-btn,
+.player.ios-native-mode .cvq-btn{
+  position:static!important;top:auto!important;right:auto!important;
+  height:36px!important;padding:0 13px!important;font-size:12.5px!important;
+  background:rgba(255,255,255,.07)!important;border:1px solid rgba(255,255,255,.14)!important;
+}
+.player.ios-native-mode .cvsub-btn.is-on{
+  background:#ffffff!important;border-color:#ffffff!important;color:#07090f!important;
+}
+.player.ios-native-mode .cvsub-panel,
+.player.ios-native-mode .cvq-panel{
+  position:fixed!important;top:auto!important;
+  bottom:calc(20px + env(safe-area-inset-bottom,0px))!important;
+  left:50%!important;right:auto!important;transform:translateX(-50%);
+  width:min(340px,calc(100vw - 24px))!important;z-index:12060!important;
+}
+
