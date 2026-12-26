@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.PictureInPictureParams;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.database.Cursor;
 import android.net.Uri;
@@ -48,6 +49,7 @@ import androidx.media3.datasource.cache.CacheDataSource;
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor;
 import androidx.media3.datasource.cache.SimpleCache;
 import androidx.media3.datasource.okhttp.OkHttpDataSource;
+import androidx.media3.exoplayer.DecoderCounters;
 import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
@@ -81,6 +83,7 @@ public class NativePlayerActivity extends AppCompatActivity {
 
     private static final float[] SPEEDS = new float[]{1.0f, 1.25f, 1.5f, 2.0f, 0.75f};
     private static final int REQ_SUBTITLE = 8801;
+    private static final String PREF_TRACKS = "lumiere_track_pref";
 
     private ExoPlayer player;
     private static SimpleCache sharedMediaCache;
@@ -131,6 +134,7 @@ public class NativePlayerActivity extends AppCompatActivity {
         Button btnBack = findViewById(R.id.native_btn_back);
         Button btnSpeed = findViewById(R.id.native_btn_speed);
         Button btnFit = findViewById(R.id.native_btn_fit);
+        Button btnInfo = findViewById(R.id.native_btn_info);
         Button btnTracks = findViewById(R.id.native_btn_tracks);
         Button btnSub = findViewById(R.id.native_btn_sub);
 
@@ -168,6 +172,9 @@ public class NativePlayerActivity extends AppCompatActivity {
             );
             btnFit.setText(fillMode ? "铺满" : "适应");
         });
+        if (btnInfo != null) {
+            btnInfo.setOnClickListener(v -> showMediaInfoDialog());
+        }
         if (btnTracks != null) {
             btnTracks.setOnClickListener(v -> showTracksDialog());
         }
@@ -251,15 +258,22 @@ public class NativePlayerActivity extends AppCompatActivity {
         DataSource.Factory baseDataSourceFactory = new DefaultDataSource.Factory(this, httpFactory);
 
         DefaultTrackSelector trackSelector = new DefaultTrackSelector(this);
-        trackSelector.setParameters(
-            trackSelector.buildUponParameters()
-                .setForceHighestSupportedBitrate(true)
-                .setMaxVideoSize(3840, 2160)
-                .setMinVideoSize(1920, 1080)
-                .clearViewportSizeConstraints()
-                .setExceedVideoConstraintsIfNecessary(true)
-                .build()
-        );
+        SharedPreferences trackPrefs = getSharedPreferences(PREF_TRACKS, MODE_PRIVATE);
+        String prefAudioLang = trackPrefs.getString("audio_lang", "");
+        String prefTextLang = trackPrefs.getString("text_lang", "");
+        DefaultTrackSelector.Parameters.Builder tpb = trackSelector.buildUponParameters()
+            .setForceHighestSupportedBitrate(true)
+            .setMaxVideoSize(3840, 2160)
+            .setMinVideoSize(1920, 1080)
+            .clearViewportSizeConstraints()
+            .setExceedVideoConstraintsIfNecessary(true);
+        if (prefAudioLang != null && !prefAudioLang.isEmpty()) {
+            tpb.setPreferredAudioLanguage(prefAudioLang);
+        }
+        if (prefTextLang != null && !prefTextLang.isEmpty()) {
+            tpb.setPreferredTextLanguage(prefTextLang);
+        }
+        trackSelector.setParameters(tpb.build());
 
         // 起播优先：缓冲到 0.4s 就开播，边播边囤；最大缓冲 40s 避免低端机内存吃紧
         DefaultLoadControl loadControl = new DefaultLoadControl.Builder()
@@ -320,7 +334,16 @@ public class NativePlayerActivity extends AppCompatActivity {
             @Override
             public void onPlaybackStateChanged(int playbackState) {
                 if (playbackState == Player.STATE_ENDED) {
-                    playbackCompleted = true;
+                    long pos = player != null ? player.getCurrentPosition() : lastPosMs;
+                    long dur = player != null ? player.getDuration() : lastDurMs;
+                    if (dur > 30000L && pos < dur - 8000L) {
+                        // 断流原地保护：异常截断不误标已看完，停留在当前位置重试
+                        lastPosMs = Math.max(lastPosMs, pos);
+                        playbackCompleted = false;
+                        showError("连接意外中断，点重试从当前位置继续");
+                    } else {
+                        playbackCompleted = true;
+                    }
                 }
                 if (playbackState == Player.STATE_READY) {
                     hideError();
@@ -409,6 +432,45 @@ public class NativePlayerActivity extends AppCompatActivity {
         }
     }
 
+    /* ---------------- 媒体信息面板 (Stats HUD) ---------------- */
+    private void showMediaInfoDialog() {
+        if (player == null) return;
+        Format vf = player.getVideoFormat();
+        Format af = player.getAudioFormat();
+        DecoderCounters vc = player.getVideoDecoderCounters();
+        StringBuilder sb = new StringBuilder();
+        if (vf != null) {
+            sb.append("视频分辨率：").append(vf.width).append("×").append(vf.height);
+            if (vf.frameRate > 0) sb.append(String.format(" @ %.2f fps", vf.frameRate));
+            sb.append("\n视频编码：").append(vf.sampleMimeType != null ? vf.sampleMimeType : "未知");
+            if (vf.codecs != null && !vf.codecs.isEmpty()) sb.append(" (").append(vf.codecs).append(")");
+            sb.append("\n动态范围：").append(!currentHdr.isEmpty() ? currentHdr : "SDR");
+            if (vf.bitrate > 0) sb.append(String.format("\n视频码率：%.2f Mbps", vf.bitrate / 1e6));
+        } else {
+            sb.append("视频轨：尚未就绪");
+        }
+        if (af != null) {
+            sb.append("\n\n音频编码：").append(af.sampleMimeType != null ? af.sampleMimeType : "未知");
+            if (af.channelCount > 0) sb.append(" · ").append(af.channelCount).append(" 声道");
+            if (af.sampleRate > 0) sb.append(" · ").append(af.sampleRate).append(" Hz");
+            if (af.language != null && !af.language.isEmpty()) sb.append(" · 语言 ").append(af.language);
+        }
+        if (vc != null) {
+            sb.append("\n\n渲染统计：丢帧 ").append(vc.droppedBufferCount)
+                .append(" / 已渲染 ").append(vc.renderedOutputBufferCount);
+        }
+        long bufAheadMs = Math.max(0L, player.getBufferedPosition() - player.getCurrentPosition());
+        sb.append(String.format("\n缓冲余量：%.1f 秒", bufAheadMs / 1000.0));
+        if (sharedMediaCache != null) {
+            sb.append(String.format("\n磁盘缓存：%.1f / 512 MB", sharedMediaCache.getCacheSpace() / (1024.0 * 1024.0)));
+        }
+        new AlertDialog.Builder(this)
+            .setTitle("原生媒体信息 · Media3")
+            .setMessage(sb.toString())
+            .setPositiveButton("确定", null)
+            .show();
+    }
+
     /* ---------------- 音轨 / 字幕轨切换 ---------------- */
     private void showTracksDialog() {
         if (player == null) return;
@@ -432,11 +494,17 @@ public class NativePlayerActivity extends AppCompatActivity {
                 String label = "音轨 " + audioNo + formatSuffix(f);
                 labels.add(label);
                 final int trackIdx = i;
-                actions.add(() -> player.setTrackSelectionParameters(
-                    player.getTrackSelectionParameters().buildUpon()
-                        .setOverrideForType(new TrackSelectionOverride(g.getMediaTrackGroup(), trackIdx))
-                        .build()
-                ));
+                final String lang = f.language != null ? f.language : "";
+                actions.add(() -> {
+                    player.setTrackSelectionParameters(
+                        player.getTrackSelectionParameters().buildUpon()
+                            .setOverrideForType(new TrackSelectionOverride(g.getMediaTrackGroup(), trackIdx))
+                            .build()
+                    );
+                    if (!lang.isEmpty()) {
+                        getSharedPreferences(PREF_TRACKS, MODE_PRIVATE).edit().putString("audio_lang", lang).apply();
+                    }
+                });
                 audioNo++;
             }
         }
@@ -452,12 +520,18 @@ public class NativePlayerActivity extends AppCompatActivity {
                 String label = "字幕轨 " + textNo + formatSuffix(f);
                 labels.add(label);
                 final int trackIdx = i;
-                actions.add(() -> player.setTrackSelectionParameters(
-                    player.getTrackSelectionParameters().buildUpon()
-                        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
-                        .setOverrideForType(new TrackSelectionOverride(g.getMediaTrackGroup(), trackIdx))
-                        .build()
-                ));
+                final String tLang = f.language != null ? f.language : "";
+                actions.add(() -> {
+                    player.setTrackSelectionParameters(
+                        player.getTrackSelectionParameters().buildUpon()
+                            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                            .setOverrideForType(new TrackSelectionOverride(g.getMediaTrackGroup(), trackIdx))
+                            .build()
+                    );
+                    if (!tLang.isEmpty()) {
+                        getSharedPreferences(PREF_TRACKS, MODE_PRIVATE).edit().putString("text_lang", tLang).apply();
+                    }
+                });
                 textNo++;
             }
         }

@@ -15,6 +15,8 @@
   var KEY_DEV = 'cv.sync.device.v1';
   var KEY_FAV = 'cv.favorites';
   var KEY_HIST = 'cv.history';
+  var KEY_HIDDEN = 'cv.hiddenVods.v1';
+  var KEY_MARKS = 'cv.bookmarks.v1';
 
   var UA = navigator.userAgent || '';
   var isIOS = /iPad|iPhone|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -43,19 +45,28 @@
 
   var code = '';
   try { code = String(localStorage.getItem(KEY_CODE) || '').trim().toUpperCase(); } catch (_) {}
-  var ts = safeParse(localStorage.getItem(KEY_TS), { fav: {}, hist: {} });
-  var tomb = safeParse(localStorage.getItem(KEY_TOMB), { fav: {}, hist: {} });
-  if (!ts || typeof ts !== 'object') ts = { fav: {}, hist: {} };
+  var ts = safeParse(localStorage.getItem(KEY_TS), { fav: {}, hist: {}, hidden: {}, marks: {} });
+  var tomb = safeParse(localStorage.getItem(KEY_TOMB), { fav: {}, hist: {}, hidden: {}, marks: {} });
+  if (!ts || typeof ts !== 'object') ts = { fav: {}, hist: {}, hidden: {}, marks: {} };
   if (!ts.fav) ts.fav = {};
   if (!ts.hist) ts.hist = {};
-  if (!tomb || typeof tomb !== 'object') tomb = { fav: {}, hist: {} };
+  if (!ts.hidden) ts.hidden = {};
+  if (!ts.marks) ts.marks = {};
+  if (!tomb || typeof tomb !== 'object') tomb = { fav: {}, hist: {}, hidden: {}, marks: {} };
   if (!tomb.fav) tomb.fav = {};
   if (!tomb.hist) tomb.hist = {};
+  if (!tomb.hidden) tomb.hidden = {};
+  if (!tomb.marks) tomb.marks = {};
 
-  var known = { fav: mapOf(safeParse(localStorage.getItem(KEY_FAV), [])), hist: mapOf(safeParse(localStorage.getItem(KEY_HIST), [])) };
+  var known = {
+    fav: mapOf(safeParse(localStorage.getItem(KEY_FAV), [])),
+    hist: mapOf(safeParse(localStorage.getItem(KEY_HIST), [])),
+    hidden: mapOf(safeParse(localStorage.getItem(KEY_HIDDEN), [])),
+    marks: mapOf(safeParse(localStorage.getItem(KEY_MARKS), []))
+  };
   // 首次初始化：用条目自带时间戳填充 ts，避免旧条目压过新变更
   (function initTs() {
-    ['fav', 'hist'].forEach(function (kind) {
+    ['fav', 'hist', 'hidden', 'marks'].forEach(function (kind) {
       Object.keys(known[kind]).forEach(function (k) {
         if (!ts[kind][k]) {
           var it = known[kind][k];
@@ -94,9 +105,17 @@
   }
 
   /* ---------------- 变更捕获 ---------------- */
+  function kindOfKey(key) {
+    if (key === KEY_FAV) return 'fav';
+    if (key === KEY_HIST) return 'hist';
+    if (key === KEY_HIDDEN) return 'hidden';
+    if (key === KEY_MARKS) return 'marks';
+    return '';
+  }
   function onLocalWrite(key, raw) {
     if (applyingRemote) return;
-    var kind = key === KEY_FAV ? 'fav' : 'hist';
+    var kind = kindOfKey(key);
+    if (!kind) return;
     var arr = nonPrivate(safeParse(raw, []));
     var next = {};
     var now = Date.now();
@@ -130,7 +149,7 @@
   Storage.prototype.setItem = function (k, v) {
     var r = origSet.apply(this, arguments);
     try {
-      if (this === localStorage && (k === KEY_FAV || k === KEY_HIST)) onLocalWrite(k, v);
+      if (this === localStorage && kindOfKey(k)) onLocalWrite(k, v);
     } catch (_) {}
     return r;
   };
@@ -149,10 +168,16 @@
     return {
       favorites: readArr(KEY_FAV),
       history: readArr(KEY_HIST),
+      hiddenVods: readArr(KEY_HIDDEN),
+      bookmarks: readArr(KEY_MARKS),
       favTs: ts.fav,
       histTs: ts.hist,
+      hiddenTs: ts.hidden,
+      marksTs: ts.marks,
       favTomb: tomb.fav,
-      histTomb: tomb.hist
+      histTomb: tomb.hist,
+      hiddenTomb: tomb.hidden,
+      marksTomb: tomb.marks
     };
   }
 
@@ -182,13 +207,17 @@
     if (!doc) return;
     var curFav = readArr(KEY_FAV);
     var curHist = readArr(KEY_HIST);
+    var curHid = readArr(KEY_HIDDEN);
+    var curMk = readArr(KEY_MARKS);
     var remoteFav = nonPrivate(doc.favorites);
     var remoteHist = nonPrivate(doc.history);
-    var same = normKey(curFav) === normKey(remoteFav) && normKey(curHist) === normKey(remoteHist);
-    // 采用服务端的时间戳/墓碑（仅在无进行中本地改动时）
+    var remoteHid = Array.isArray(doc.hiddenVods) ? nonPrivate(doc.hiddenVods) : curHid;
+    var remoteMk = Array.isArray(doc.bookmarks) ? nonPrivate(doc.bookmarks) : curMk;
+    var same = normKey(curFav) === normKey(remoteFav) && normKey(curHist) === normKey(remoteHist) &&
+      normKey(curHid) === normKey(remoteHid) && normKey(curMk) === normKey(remoteMk);
     if (!pendingDirty && !pushing) {
-      ts = { fav: doc.favTs || {}, hist: doc.histTs || {} };
-      tomb = { fav: doc.favTomb || {}, hist: doc.histTomb || {} };
+      ts = { fav: doc.favTs || {}, hist: doc.histTs || {}, hidden: doc.hiddenTs || ts.hidden || {}, marks: doc.marksTs || ts.marks || {} };
+      tomb = { fav: doc.favTomb || {}, hist: doc.histTomb || {}, hidden: doc.hiddenTomb || tomb.hidden || {}, marks: doc.marksTomb || tomb.marks || {} };
       persistMeta();
     }
     if (same) {
@@ -200,24 +229,28 @@
     var mergedHist = null;
     applyingRemote = true;
     try {
-      // 保留本机隐私空间条目
       var privFav = safeParse(localStorage.getItem(KEY_FAV), []).filter(function (x) { return x && x.private; });
       var privHist = safeParse(localStorage.getItem(KEY_HIST), []).filter(function (x) { return x && x.private; });
       mergedFav = remoteFav.concat(privFav);
       mergedHist = remoteHist.concat(privHist);
       origSet.call(localStorage, KEY_FAV, JSON.stringify(mergedFav));
       origSet.call(localStorage, KEY_HIST, JSON.stringify(mergedHist));
+      origSet.call(localStorage, KEY_HIDDEN, JSON.stringify(remoteHid));
+      origSet.call(localStorage, KEY_MARKS, JSON.stringify(remoteMk));
       known.fav = mapOf(remoteFav);
       known.hist = mapOf(remoteHist);
+      known.hidden = mapOf(remoteHid);
+      known.marks = mapOf(remoteMk);
     } finally {
       applyingRemote = false;
     }
     lastSyncAt = Date.now();
-    // 原地通知 React Store 刷新收藏与观看进度，不再强制刷新整页打断当前操作
     try {
       window.dispatchEvent(new CustomEvent('cv:sync-updated', {
-        detail: { favorites: mergedFav, history: mergedHist, at: lastSyncAt }
+        detail: { favorites: mergedFav, history: mergedHist, hiddenVods: remoteHid, bookmarks: remoteMk, at: lastSyncAt }
       }));
+      window.dispatchEvent(new CustomEvent('cv:hidden-updated', { detail: { items: remoteHid } }));
+      window.dispatchEvent(new CustomEvent('cv:bookmarks-updated', { detail: { items: remoteMk } }));
     } catch (_) {}
     setStatus('ok', '已同步 · ' + timeStr(lastSyncAt));
   }
@@ -238,12 +271,17 @@
     if (pendingDirty || pushing) { remotePending = doc; return; }
     var curFav = readArr(KEY_FAV);
     var curHist = readArr(KEY_HIST);
+    var curHid = readArr(KEY_HIDDEN);
+    var curMk = readArr(KEY_MARKS);
     var remoteFav = nonPrivate(doc.favorites);
     var remoteHist = nonPrivate(doc.history);
-    var same = normKey(curFav) === normKey(remoteFav) && normKey(curHist) === normKey(remoteHist);
+    var remoteHid = Array.isArray(doc.hiddenVods) ? nonPrivate(doc.hiddenVods) : curHid;
+    var remoteMk = Array.isArray(doc.bookmarks) ? nonPrivate(doc.bookmarks) : curMk;
+    var same = normKey(curFav) === normKey(remoteFav) && normKey(curHist) === normKey(remoteHist) &&
+      normKey(curHid) === normKey(remoteHid) && normKey(curMk) === normKey(remoteMk);
     if (same) {
-      ts = { fav: doc.favTs || {}, hist: doc.histTs || {} };
-      tomb = { fav: doc.favTomb || {}, hist: doc.histTomb || {} };
+      ts = { fav: doc.favTs || {}, hist: doc.histTs || {}, hidden: doc.hiddenTs || ts.hidden || {}, marks: doc.marksTs || ts.marks || {} };
+      tomb = { fav: doc.favTomb || {}, hist: doc.histTomb || {}, hidden: doc.hiddenTomb || tomb.hidden || {}, marks: doc.marksTomb || tomb.marks || {} };
       persistMeta();
       lastSyncAt = Date.now();
       setStatus('ok', '已同步 · ' + timeStr(lastSyncAt));

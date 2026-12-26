@@ -275,21 +275,44 @@ function mergeCollection(kind, storedItems, storedTs, storedTomb, incItems, incT
 }
 
 function emptyDoc() {
-  return { rev: 0, favorites: [], history: [], favTs: {}, histTs: {}, favTomb: {}, histTomb: {}, updatedAt: 0 };
+  return {
+    rev: 0,
+    favorites: [],
+    history: [],
+    hiddenVods: [],
+    bookmarks: [],
+    favTs: {},
+    histTs: {},
+    hiddenTs: {},
+    marksTs: {},
+    favTomb: {},
+    histTomb: {},
+    hiddenTomb: {},
+    marksTomb: {},
+    updatedAt: 0,
+  };
 }
 
 function mergeDoc(stored, inc) {
   const doc = stored || emptyDoc();
   const fav = mergeCollection("fav", doc.favorites, doc.favTs, doc.favTomb, inc.favorites, inc.favTs, inc.favTomb, 500);
   const hist = mergeCollection("hist", doc.history, doc.histTs, doc.histTomb, inc.history, inc.histTs, inc.histTomb, 300);
+  const hidden = mergeCollection("hidden", doc.hiddenVods, doc.hiddenTs, doc.hiddenTomb, inc.hiddenVods, inc.hiddenTs, inc.hiddenTomb, 500);
+  const marks = mergeCollection("marks", doc.bookmarks, doc.marksTs, doc.marksTomb, inc.bookmarks, inc.marksTs, inc.marksTomb, 300);
   return {
     rev: (doc.rev || 0) + 1,
     favorites: fav.items,
     history: hist.items,
+    hiddenVods: hidden.items,
+    bookmarks: marks.items,
     favTs: fav.ts,
     histTs: hist.ts,
+    hiddenTs: hidden.ts,
+    marksTs: marks.ts,
     favTomb: fav.tomb,
     histTomb: hist.tomb,
+    hiddenTomb: hidden.tomb,
+    marksTomb: marks.tomb,
     updatedAt: Date.now(),
   };
 }
@@ -303,7 +326,7 @@ export default {
       path = path.slice("/watch-api".length) || "/";
     }
     if (path === "/" || path === "/health") {
-      return json({ ok: true, service: "cinevault-watch", features: ["watch", "sync", "push"] });
+      return json({ ok: true, service: "cinevault-watch", features: ["watch", "sync", "push", "remote"] });
     }
 
     // ---- 跨端同步 ----
@@ -378,6 +401,16 @@ export default {
       );
     }
 
+    // ---- 手机扫码遥控房间（最多 4 端互联） ----
+    const rm = path.match(/^\/remote\/([A-Za-z0-9]{6})\/ws$/);
+    if (rm) {
+      if ((request.headers.get("Upgrade") || "").toLowerCase() !== "websocket") {
+        return new Response("Expected WebSocket", { status: 426 });
+      }
+      const id = env.ROOMS.idFromName("remote:" + rm[1].toUpperCase());
+      return env.ROOMS.get(id).fetch(request);
+    }
+
     // ---- 一起看房间 ----
     const m = path.match(/^\/room\/([A-Za-z0-9]{6})\/ws$/);
     if (!m) return new Response("Not Found", { status: 404 });
@@ -418,8 +451,10 @@ export class Room {
     const pair = new WebSocketPair();
     const client = pair[0];
     const server = pair[1];
+    const isRemote = new URL(request.url).pathname.includes("/remote/");
+    const maxPeers = isRemote ? 4 : MAX_PEERS;
 
-    if (this.sockets.length >= MAX_PEERS) {
+    if (this.sockets.length >= maxPeers) {
       server.accept();
       server.send(JSON.stringify({ type: "sys", event: "full" }));
       server.close(4001, "room full");
@@ -427,7 +462,7 @@ export class Room {
     }
 
     server.accept();
-    const slot = this.sockets.length === 0 ? 1 : 2; // 1 = 房主（先到），2 = 朋友（后到）
+    const slot = this.sockets.length + 1;
     this.sockets.push(server);
     this.touchActivity();
 
