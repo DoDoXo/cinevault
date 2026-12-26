@@ -75,8 +75,9 @@
     try {
       if (/(\.pages\.dev|^yingxia\.cc\.cd)$/i.test(location.hostname)) return '/api/proxy?url=';
     } catch (_) {}
-    return '/api/proxy?url=';
+    return 'https://yingxia.cc.cd/api/proxy?url=';
   }
+  window.__cvPrewarmProxyBase = proxyBase;
   const PROXY = proxyBase();
 
   async function fetchText(u, ms) {
@@ -175,19 +176,11 @@
     saveCache();
   }
 
-  const segWarmed = new Set();
   function warmFirstSegment(segUrl) {
+    // 仅做 CDN 域名 DNS/TLS 预连接，不再使用 mode:'no-cors' 发 Range 请求（浏览器会静默剥离 Range 头导致整段下载浪费流量）
     try {
-      if (!/^https?:\/\//i.test(segUrl) || segWarmed.has(segUrl)) return;
-      if (/^#\/play\//.test(location.hash || '')) return; // 已在播放页就不重复占用带宽
-      const c = navigator.connection;
-      if (c && (c.saveData || /(^|-)2g$|(^|-)3g$/.test(c.effectiveType || ''))) return;
-      segWarmed.add(segUrl);
-      setTimeout(() => {
-        try {
-          fetch(segUrl, { mode: 'no-cors', credentials: 'omit', headers: { Range: 'bytes=0-131071' }, signal: timeoutSignal(3500) }).catch(() => {});
-        } catch (_) {}
-      }, 650);
+      if (!/^https?:\/\//i.test(segUrl)) return;
+      addPreconnect(new URL(segUrl).origin);
     } catch (_) {}
   }
 
@@ -202,7 +195,7 @@
       if (!usable(raw, url)) return null;
       try { addPreconnect(new URL(raw.url).origin); } catch (_) {}
       try { if (raw._mediaUrl) addPreconnect(new URL(raw._mediaUrl).origin); } catch (_) {}
-      /* 预连接分片 CDN，并在详情页空闲时低优先级预热首段前 128KB，点进播放器更快出画面 */
+      /* 预连接分片 CDN 域名（零多余流量消耗），点进播放器直接复用连接秒开 */
       try {
         if (raw._mediaText && raw._mediaUrl) {
           const ls = raw._mediaText.split(/\r?\n/);

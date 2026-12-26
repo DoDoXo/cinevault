@@ -6,7 +6,63 @@
 
 const ROOM_WINDOW_SECONDS = 60 * 60 * 6;
 const MAX_PEERS = 2;
+const MAX_WS_BYTES = 32 * 1024;
 const CODE_RE = /^[A-Z0-9]{6,12}$/;
+
+const ALLOWED_PUSH_EXACT_HOSTS = new Set([
+  "fcm.googleapis.com",
+  "android.googleapis.com",
+  "web.push.apple.com",
+  "updates.push.services.mozilla.com",
+  "push.services.mozilla.com",
+]);
+
+const ALLOWED_PUSH_HOST_SUFFIXES = [
+  ".push.apple.com",
+  ".notify.windows.com",
+  ".push.services.mozilla.com",
+  ".push.samsungosp.com",
+];
+
+const ALLOWED_NOTIFY_HOSTS = new Set([
+  "yingxia.cc.cd",
+  "dodoxo.github.io",
+  "cinevault-app.pages.dev",
+]);
+
+export function isAllowedPushEndpoint(raw) {
+  if (typeof raw !== "string" || raw.length > 1024) return false;
+  let u;
+  try {
+    u = new URL(raw);
+  } catch (_) {
+    return false;
+  }
+  if (u.protocol !== "https:") return false;
+  if (u.username || u.password) return false;
+  if (u.port && u.port !== "443") return false;
+  const host = u.hostname.toLowerCase();
+  if (!host || host === "localhost" || /^[0-9.]+$/.test(host) || host.includes(":")) return false;
+  if (ALLOWED_PUSH_EXACT_HOSTS.has(host)) return true;
+  return ALLOWED_PUSH_HOST_SUFFIXES.some((suf) => host.endsWith(suf) && host.length > suf.length);
+}
+
+export function isAllowedNotifyUrl(raw) {
+  if (raw == null || raw === "") return true;
+  if (typeof raw !== "string" || raw.length > 500) return false;
+  const s = raw.trim();
+  if (!s) return true;
+  if ((s.startsWith("/") && !s.startsWith("//")) || s.startsWith("./")) return true;
+  let u;
+  try {
+    u = new URL(s);
+  } catch (_) {
+    return false;
+  }
+  if (u.protocol !== "https:") return false;
+  const host = u.hostname.toLowerCase();
+  return ALLOWED_NOTIFY_HOSTS.has(host) || host.endsWith(".cinevault-app.pages.dev");
+}
 
 function json(obj, status = 200) {
   return new Response(JSON.stringify(obj), {
@@ -295,15 +351,20 @@ export default {
         if (!sub.endpoint || !sub.keys || !sub.keys.p256dh || !sub.keys.auth) {
           return json({ error: "bad subscription" }, 400);
         }
-        if (!/^https:\/\//.test(sub.endpoint)) return json({ error: "bad endpoint" }, 400);
+        if (!isAllowedPushEndpoint(sub.endpoint)) {
+          return json({ error: "disallowed push endpoint" }, 400);
+        }
         data.subscription = { endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth } };
         data.deviceId = String(data.deviceId || "").slice(0, 64);
       } else if (path === "/push/unsubscribe") {
         if (!data.endpoint) return json({ error: "bad endpoint" }, 400);
       } else {
+        if (data.url != null && !isAllowedNotifyUrl(String(data.url))) {
+          return json({ error: "bad notify url" }, 400);
+        }
         data.title = String(data.title || "幕境 LUMIÈRE").slice(0, 80);
         data.body = String(data.body || "").slice(0, 300);
-        data.url = String(data.url || "/").slice(0, 500);
+        data.url = String(data.url || "/").trim().slice(0, 500) || "/";
         data.tag = String(data.tag || "cv").slice(0, 40);
         data.exclude = String(data.exclude || "").slice(0, 64);
       }
@@ -318,12 +379,12 @@ export default {
     }
 
     // ---- 一起看房间 ----
-    const m = path.match(/^\/room\/([A-Z0-9]{6})\/ws$/);
+    const m = path.match(/^\/room\/([A-Za-z0-9]{6})\/ws$/);
     if (!m) return new Response("Not Found", { status: 404 });
     if ((request.headers.get("Upgrade") || "").toLowerCase() !== "websocket") {
       return new Response("Expected WebSocket", { status: 426 });
     }
-    const id = env.ROOMS.idFromName(m[1]);
+    const id = env.ROOMS.idFromName(m[1].toUpperCase());
     return env.ROOMS.get(id).fetch(request);
   },
 };
@@ -333,6 +394,24 @@ export class Room {
   constructor(state, env) {
     this.state = state;
     this.sockets = [];
+    this.lastActivity = Date.now();
+  }
+
+  async alarm() {
+    if (Date.now() - this.lastActivity < ROOM_WINDOW_SECONDS * 1000) return;
+    for (const ws of this.sockets.slice()) {
+      try {
+        ws.close(4002, "room expired");
+      } catch (_) {}
+    }
+    this.sockets = [];
+  }
+
+  touchActivity() {
+    this.lastActivity = Date.now();
+    try {
+      this.state.storage.setAlarm(this.lastActivity + ROOM_WINDOW_SECONDS * 1000).catch(() => {});
+    } catch (_) {}
   }
 
   async fetch(request) {
@@ -350,6 +429,7 @@ export class Room {
     server.accept();
     const slot = this.sockets.length === 0 ? 1 : 2; // 1 = 房主（先到），2 = 朋友（后到）
     this.sockets.push(server);
+    this.touchActivity();
 
     const send = (ws, obj) => {
       try {
@@ -366,6 +446,11 @@ export class Room {
     broadcast({ type: "sys", event: "peer-joined", slot }, server);
 
     server.addEventListener("message", (ev) => {
+      if (typeof ev.data !== "string" || ev.data.length > MAX_WS_BYTES) {
+        send(server, { type: "sys", event: "payload-too-large" });
+        return;
+      }
+      this.touchActivity();
       let data;
       try {
         data = JSON.parse(ev.data);
@@ -469,7 +554,10 @@ export class SyncBox {
         let sent = 0;
         let removed = 0;
         for (const s of subs) {
-          if (!s || !s.endpoint || !s.keys) continue;
+          if (!s || !s.endpoint || !s.keys || !isAllowedPushEndpoint(s.endpoint)) {
+            removed++;
+            continue;
+          }
           if (data.exclude && s.deviceId && s.deviceId === data.exclude) {
             alive.push(s);
             continue;

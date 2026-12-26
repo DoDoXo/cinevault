@@ -22,3 +22,9 @@ new_sqlite_classes = ["Room"]
 [[migrations]]
 tag = "v2"
 new_sqlite_classes = ["SyncBox"]
+
+[observability]
+enabled = true
+
+[observability.traces]
+enabled = true

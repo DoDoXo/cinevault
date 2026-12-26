@@ -231,8 +231,8 @@
       '.cvq-hd b{font-size:12.5px;color:#e8edf7;font-weight:650}',
       '.cvq-item{display:flex;align-items:center;justify-content:space-between;width:100%;box-sizing:border-box;padding:9px 10px;border-radius:10px;border:0;background:transparent;color:#e8edf7;font-size:12.5px;text-align:left;cursor:pointer}',
       '.cvq-item:active{background:rgba(255,255,255,.08)}',
-      '.cvq-item.on{background:rgba(64,120,255,.22);color:#cfe0ff}',
-      '.cvq-item .cvq-tick{font-size:12px;color:#7fb0ff}',
+      '.cvq-item.on{background:rgba(255,255,255,.14);color:#ffffff;font-weight:600}',
+      '.cvq-item .cvq-tick{font-size:12px;color:#ffffff}',
       '.cvq-toast{position:absolute;z-index:24;left:50%;top:14%;transform:translateX(-50%);max-width:82%;padding:8px 14px;border-radius:999px;background:rgba(12,16,24,.88);border:1px solid rgba(255,255,255,.16);color:#f2f5fb;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;opacity:0;transition:opacity .2s}',
       '.cvq-toast.show{opacity:1}'
     ].join('\n');
@@ -421,20 +421,45 @@
   injectStyle();
   installFetchHook();
 
+  function isPlayRoute() {
+    return /^#\/play\//.test(location.hash || '');
+  }
+
+  var moActive = false;
   var mo = new MutationObserver(function () {
     if (mo._t) return;
-    mo._t = setTimeout(function () { mo._t = 0; ensure(); updateUi(); }, 100);
+    mo._t = setTimeout(function () {
+      mo._t = 0;
+      ensure();
+      updateUi();
+      if (state.root && videoEl() && moActive) {
+        try { mo.disconnect(); moActive = false; } catch (_) {}
+      }
+    }, 100);
   });
+  function syncRoute() {
+    if (isPlayRoute()) {
+      ensure();
+      updateUi();
+      if ((!state.root || !videoEl()) && !moActive && document.body) {
+        try { mo.observe(document.body, { childList: true, subtree: true }); moActive = true; } catch (_) {}
+      }
+    } else {
+      if (moActive) { try { mo.disconnect(); moActive = false; } catch (_) {} }
+      state.root = null;
+      state.els = {};
+      state.panelOpen = false;
+    }
+  }
   function boot() {
-    ensure();
-    updateUi();
-    try { mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] }); } catch (_) {}
+    syncRoute();
+    window.addEventListener('hashchange', syncRoute);
     // 视频 src 改变时刷新按钮可见性
     document.addEventListener('loadstart', function (e) {
-      if (e.target && e.target.tagName === 'VIDEO') setTimeout(function () { updateUi(); tryAutoApply(); }, 60);
+      if (e.target && e.target.tagName === 'VIDEO') setTimeout(function () { ensure(); updateUi(); tryAutoApply(); }, 60);
     }, true);
     document.addEventListener('loadedmetadata', function (e) {
-      if (e.target && e.target.tagName === 'VIDEO') { updateUi(); tryAutoApply(); if (state.panelOpen) renderPanel(); }
+      if (e.target && e.target.tagName === 'VIDEO') { ensure(); updateUi(); tryAutoApply(); if (state.panelOpen) renderPanel(); }
     }, true);
   }
   if (document.body) boot();

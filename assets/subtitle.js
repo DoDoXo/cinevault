@@ -30,9 +30,9 @@
       '.cvsub-btn:active{transform:scale(.96)}',
       '.player:has(.cvq-btn:not([hidden])) .cvsub-btn{top:calc(env(safe-area-inset-top,0px) + 142px)}',
       '.player:has(.cvq-btn:not([hidden])) .cvsub-panel{top:calc(env(safe-area-inset-top,0px) + 182px)}',
-      '.cvsub-btn.is-on{background:rgba(64,120,255,.86);border-color:rgba(255,255,255,.4);color:#fff}',
+      '.cvsub-btn.is-on{background:#ffffff;border-color:#ffffff;color:#07090f;font-weight:650}',
       '.cvsub-btn .cvsub-dot{width:6px;height:6px;border-radius:50%;background:#7d8aa3}',
-      '.cvsub-btn.is-on .cvsub-dot{background:#fff}',
+      '.cvsub-btn.is-on .cvsub-dot{background:#07090f}',
       '.cvsub-layer{position:absolute;left:0;right:0;bottom:11%;z-index:3;pointer-events:none;text-align:center;padding:0 6%;display:flex;justify-content:center;opacity:0;transition:opacity .12s}',
       '.cvsub-layer.show{opacity:1}',
       '.cvsub-line{display:inline-block;max-width:100%;white-space:pre-wrap;word-break:break-word;font-weight:600;line-height:1.32;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.95),0 0 8px rgba(0,0,0,.75);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif}',
@@ -42,8 +42,8 @@
       '.cvsub-panel .cvsub-hd b{font-size:13px;font-weight:650;letter-spacing:.02em}',
       '.cvsub-panel .cvsub-x{width:26px;height:26px;border-radius:50%;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#cfd6e4;font-size:14px;line-height:1;cursor:pointer}',
       '.cvsub-panel .cvsub-name{font-size:11.5px;color:#93a0b5;margin:0 0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-      '.cvsub-panel .cvsub-name.on{color:#9ec5ff}',
-      '.cvsub-panel .cvsub-pick{display:flex;align-items:center;justify-content:center;height:36px;border-radius:10px;background:linear-gradient(180deg,#3a7bff,#2f66e0);color:#fff;font-size:12.5px;font-weight:600;cursor:pointer;margin-bottom:9px;text-align:center}',
+      '.cvsub-panel .cvsub-name.on{color:#f4f7fc}',
+      '.cvsub-panel .cvsub-pick{display:flex;align-items:center;justify-content:center;height:36px;border-radius:10px;background:#ffffff;color:#07090f;font-size:12.5px;font-weight:650;cursor:pointer;margin-bottom:9px;text-align:center}',
       '.cvsub-panel .cvsub-pick:active{filter:brightness(.92)}',
       '.cvsub-panel .cvsub-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid rgba(255,255,255,.07)}',
       '.cvsub-panel .cvsub-row:first-of-type{border-top:0}',
@@ -118,8 +118,9 @@
         var body = line.slice(line.indexOf(':') + 1).replace(/^\s+/, '');
         var expected = fields ? fields.length : 10;
         var parts = body.split(',');
-        while (parts.length > expected) {
-          parts[0] = parts[0] + ',' + parts.splice(1, 1)[0];
+        if (parts.length > expected) {
+          parts[expected - 1] = parts.slice(expected - 1).join(',');
+          parts.length = expected;
         }
         if (parts.length < expected) continue;
         var idx = {};
@@ -147,6 +148,7 @@
     if (/\.(ass|ssa)$/.test(lower) || (/\[Events\]/i.test(txt) && /Dialogue\s*:/i.test(txt))) return parseAss(txt);
     return parseSrtOrVtt(txt);
   }
+  window.__cvParseSubtitle = parseSubtitle;
 
   function decodeBuffer(ab) {
     try { return new TextDecoder('utf-8', { fatal: true }).decode(ab); } catch (_) {}
@@ -165,6 +167,34 @@
   var root = null;
   var els = {};
   var tickTimer = null;
+  var boundVideo = null;
+
+  function stopTicker() {
+    if (tickTimer) { clearInterval(tickTimer); tickTimer = null; }
+  }
+  function syncTicker() {
+    if (cues.length > 0 && root && els.layer) {
+      if (!tickTimer) tickTimer = setInterval(renderTick, 150);
+    } else {
+      stopTicker();
+    }
+  }
+  function bindVideoEvents(v) {
+    if (boundVideo === v) return;
+    if (boundVideo) {
+      try {
+        boundVideo.removeEventListener('timeupdate', renderTick);
+        boundVideo.removeEventListener('seeked', renderTick);
+        boundVideo.removeEventListener('emptied', renderTick);
+      } catch (_) {}
+    }
+    boundVideo = v || null;
+    if (boundVideo) {
+      boundVideo.addEventListener('timeupdate', renderTick);
+      boundVideo.addEventListener('seeked', renderTick);
+      boundVideo.addEventListener('emptied', renderTick);
+    }
+  }
 
   function getVideo() {
     var r = root || document.querySelector('.player');
@@ -198,6 +228,7 @@
         // 切集/换源：旧字幕时间轴不一致，自动卸载
         cues = []; fileName = ''; lastCueIdx = -1; renderedIdx = -1;
         els.layer.classList.remove('show');
+        stopTicker();
         updateUi();
       }
     }
@@ -220,8 +251,7 @@
   }
 
   function startTicker() {
-    if (tickTimer) return;
-    tickTimer = setInterval(renderTick, 120);
+    syncTicker();
   }
 
   function toast(msg) {
@@ -265,6 +295,7 @@
         var v = getVideo();
         currentSrc = v ? (v.currentSrc || v.src || '') : '';
         updateUi();
+        syncTicker();
         toast('已加载字幕：' + file.name + '（' + cues.length + ' 条）');
         renderTick();
       } catch (e) {
@@ -277,8 +308,9 @@
 
   function clearSubs() {
     cues = []; fileName = ''; renderedIdx = -1; lastCueIdx = -1;
-    els.line.textContent = '';
-    els.layer.classList.remove('show');
+    if (els.line) els.line.textContent = '';
+    if (els.layer) els.layer.classList.remove('show');
+    stopTicker();
     updateUi();
     toast('已关闭外挂字幕');
   }
@@ -344,7 +376,6 @@
       renderedIdx = -2;
       renderTick();
     });
-    panel.querySelector('.cvsub-clear').addEventListener('click', clearSubs);
 
     els = {
       btn: btn, layer: layer, line: line, panel: panel, toast: toastEl,
@@ -361,11 +392,15 @@
     updateUi();
   }
 
+  function isPlayRoute() {
+    return /^#\/play\//.test(location.hash || '');
+  }
+
   function ensure() {
     var player = document.querySelector('.player');
     if (!player) {
-      if (root) { root = null; els = {}; }
-      return;
+      if (root) { root = null; els = {}; bindVideoEvents(null); stopTicker(); }
+      return false;
     }
     if (root !== player || !document.documentElement.contains(els.btn)) {
       // 旧节点随旧 player 一起销毁；若残留则清掉
@@ -377,17 +412,37 @@
       } catch (_) {}
       buildUi(player);
     }
+    bindVideoEvents(getVideo());
+    syncTicker();
+    return true;
   }
 
   injectStyle();
-  startTicker();
+  var moActive = false;
   var mo = new MutationObserver(function () {
     if (mo._t) return;
-    mo._t = setTimeout(function () { mo._t = 0; ensure(); renderTick(); }, 80);
+    mo._t = setTimeout(function () {
+      mo._t = 0;
+      if (ensure() && getVideo() && moActive) {
+        try { mo.disconnect(); moActive = false; } catch (_) {}
+      }
+      renderTick();
+    }, 80);
   });
+  function syncRoute() {
+    if (isPlayRoute()) {
+      var ready = ensure() && !!getVideo();
+      if (!ready && !moActive && document.body) {
+        try { mo.observe(document.body, { childList: true, subtree: true }); moActive = true; } catch (_) {}
+      }
+    } else {
+      if (moActive) { try { mo.disconnect(); moActive = false; } catch (_) {} }
+      if (root) { root = null; els = {}; bindVideoEvents(null); stopTicker(); }
+    }
+  }
   function boot() {
-    ensure();
-    try { mo.observe(document.body, { childList: true, subtree: true }); } catch (_) {}
+    syncRoute();
+    window.addEventListener('hashchange', syncRoute);
   }
   if (document.body) boot();
   else document.addEventListener('DOMContentLoaded', boot, { once: true });

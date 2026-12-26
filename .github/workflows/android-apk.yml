@@ -5,16 +5,10 @@ on:
   push:
     branches: [ main ]
     paths:
-      - 'index.html'
       - 'offline.html'
-      - 'manifest.webmanifest'
-      - 'version.json'
-      - 'sw.js'
       - 'capacitor.config.json'
       - 'package.json'
       - 'package-lock.json'
-      - 'scripts/**'
-      - 'assets/**'
       - 'icons/**'
       - 'android/**'
       - '.github/workflows/android-apk.yml'
@@ -43,8 +37,9 @@ jobs:
           npm ci
           npm run cap:sync
 
-      - name: Verify static references
+      - name: Verify static references & version sync
         run: |
+          node scripts/sync-version.mjs --check
           node -e "const fs=require('fs');const h=fs.readFileSync('index.html','utf8');for(const m of h.matchAll(/(?:src|href)=\"\.\/([^\"?]+)(?:\?[^\"]*)?\"/g)){if(!fs.existsSync(m[1]))throw new Error('missing asset: '+m[1]);}console.log('static refs ok')"
 
       - name: Prepare signing

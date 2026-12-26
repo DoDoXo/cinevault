@@ -1,8 +1,15 @@
-import{aG as $,aH as D,u as T,b as A,r as N,j as s,I as b,ax as E,t as x}from"./index-LbQbQm_Y.js?v=258";
-import{q as parseQuality}from"./quality-CYgpYXzP.js?v=258";
+import{aG as $,aH as D,u as T,b as A,r as N,j as s,I as b,ax as E,t as x}from"./index-LbQbQm_Y.js?v=260";
+import{q as parseQuality}from"./quality-CYgpYXzP.js?v=260";
 function I(a){return`Basic ${btoa(`${a.user}:${a.pass}`)}`}
 async function w(a,i,u,t,l=12e3){
-if($()){const c=await D.request({url:i,method:a,headers:u,data:t,connectTimeout:l,readTimeout:l}),n=typeof c.data=="string"?c.data:JSON.stringify(c.data);return{status:c.status,text:n}}
+if($()){
+  const nu=window.Capacitor?.Plugins?.NativeUi;
+  if(typeof nu?.httpRequest=="function"){
+    const c=await nu.httpRequest({url:i,method:a,headers:u,data:typeof t=="string"?t:t!=null?JSON.stringify(t):void 0,timeout:l});
+    return{status:c.status,text:typeof c.data=="string"?c.data:JSON.stringify(c.data)}
+  }
+  const c=await D.request({url:i,method:a,headers:u,data:t,connectTimeout:l,readTimeout:l}),n=typeof c.data=="string"?c.data:JSON.stringify(c.data);return{status:c.status,text:n}
+}
 const d=await fetch(i,{method:a,headers:u,body:t,signal:AbortSignal.timeout(l)});
 return{status:d.status,text:await d.text()}}
 const k=/\.(mp4|m3u8|mkv|webm|mov|avi|ts|flv|m4v|iso|m2ts)$/i;

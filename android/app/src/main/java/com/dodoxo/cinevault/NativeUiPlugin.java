@@ -42,6 +42,18 @@ import org.json.JSONObject;
 @CapacitorPlugin(name = "NativeUi")
 public class NativeUiPlugin extends Plugin {
     private static final ExecutorService IO_EXEC = Executors.newCachedThreadPool();
+    private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
+    private static final OkHttpClient BASE_HTTP_CLIENT = new OkHttpClient.Builder()
+        .followRedirects(true)
+        .followSslRedirects(true)
+        .retryOnConnectionFailure(true)
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(18, TimeUnit.SECONDS)
+        .build();
+
+    static OkHttpClient getSharedHttpClient() {
+        return BASE_HTTP_CLIENT;
+    }
 
     @PluginMethod
     public void setOrientation(PluginCall call) {
@@ -195,13 +207,13 @@ public class NativeUiPlugin extends Plugin {
         try {
             PackageInfo info = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0);
             long code = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P ? info.getLongVersionCode() : info.versionCode;
-            out.put("versionName", info.versionName != null ? info.versionName : "2.5.5");
+            out.put("versionName", info.versionName != null ? info.versionName : "2.6.0");
             out.put("versionCode", code);
             out.put("packageName", ctx.getPackageName());
             call.resolve(out);
         } catch (Exception e) {
-            out.put("versionName", "2.5.5");
-            out.put("versionCode", 232);
+            out.put("versionName", "2.6.0");
+            out.put("versionCode", 240);
             out.put("packageName", ctx.getPackageName());
             call.resolve(out);
         }
@@ -220,11 +232,9 @@ public class NativeUiPlugin extends Plugin {
         }
         IO_EXEC.execute(() -> {
             try {
-                OkHttpClient client = new OkHttpClient.Builder()
+                OkHttpClient client = BASE_HTTP_CLIENT.newBuilder()
                     .connectTimeout(timeoutMs, TimeUnit.MILLISECONDS)
                     .readTimeout(timeoutMs, TimeUnit.MILLISECONDS)
-                    .followRedirects(true)
-                    .followSslRedirects(true)
                     .build();
                 Request.Builder rb = new Request.Builder().url(url);
                 String contentType = "application/json; charset=utf-8";
@@ -242,7 +252,7 @@ public class NativeUiPlugin extends Plugin {
                 if ("GET".equals(method) || "HEAD".equals(method)) {
                     rb.method(method, null);
                 } else {
-                    String payload = bodyStr != null ? bodyStr : "{}";
+                    String payload = bodyStr != null ? bodyStr : "";
                     rb.method(method, RequestBody.create(payload, MediaType.parse(contentType)));
                 }
                 try (Response resp = client.newCall(rb.build()).execute()) {
@@ -291,11 +301,9 @@ public class NativeUiPlugin extends Plugin {
         }
         IO_EXEC.execute(() -> {
             Exception lastErr = null;
-            OkHttpClient client = new OkHttpClient.Builder()
+            OkHttpClient client = BASE_HTTP_CLIENT.newBuilder()
                 .connectTimeout(15000, TimeUnit.MILLISECONDS)
                 .readTimeout(60000, TimeUnit.MILLISECONDS)
-                .followRedirects(true)
-                .followSslRedirects(true)
                 .build();
             File dir = new File(ctx.getCacheDir(), "updates");
             if (!dir.exists()) dir.mkdirs();
@@ -306,7 +314,7 @@ public class NativeUiPlugin extends Plugin {
                 try {
                     Request req = new Request.Builder()
                         .url(dlUrl)
-                        .header("User-Agent", "LUMIERE-Android-Updater/2.3")
+                        .header("User-Agent", "LUMIERE-Android-Updater/2.6")
                         .build();
                     try (Response resp = client.newCall(req).execute()) {
                         if (!resp.isSuccessful() || resp.body() == null) {
@@ -326,14 +334,10 @@ public class NativeUiPlugin extends Plugin {
                                 int pct = total > 0 ? (int) Math.min(100, (downloaded * 100L) / total) : -1;
                                 if (pct != lastPct || (downloaded % 262144L) < 16384L) {
                                     lastPct = pct;
-                                    JSObject ev = new JSObject();
-                                    ev.put("progress", pct);
-                                    ev.put("downloaded", downloaded);
-                                    ev.put("total", total);
                                     final int fPct = pct;
                                     final long fDl = downloaded;
                                     final long fTotal = total;
-                                    new Handler(Looper.getMainLooper()).post(() -> {
+                                    MAIN_HANDLER.post(() -> {
                                         JSObject mainEv = new JSObject();
                                         mainEv.put("progress", fPct);
                                         mainEv.put("downloaded", fDl);

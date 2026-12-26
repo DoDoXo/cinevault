@@ -23,7 +23,7 @@
       return m[1].toLowerCase() + (i >= 0 ? rest.slice(0, i + 1) : '/');
     }
     var j = s.lastIndexOf('/');
-    return j >= 0 ? s.slice(0, j + 1) : s;
+    return j >= 0 ? s.slice(0, j + 1) : '.';
   }
 
   function parseBlocks(text) {
@@ -56,9 +56,9 @@
       var ln = b.lines[i];
       var m = RE_EXTINF.exec(ln);
       if (m) { dur = parseFloat(m[1]) || 0; continue; }
-      var up = ln.toUpperCase();
-      if (up.indexOf('EXT-X-KEY') === 0 && up.indexOf('METHOD=NONE') >= 0) hasKeyNone = true;
-      if (up.indexOf('EXT-X-CUE-OUT') === 0 || up.indexOf('EXT-X-CUE-IN') === 0) hasCue = true;
+      var up = ln.trim().toUpperCase();
+      if (up.indexOf('#EXT-X-KEY') === 0 && up.indexOf('METHOD=NONE') >= 0) hasKeyNone = true;
+      if (up.indexOf('#EXT-X-CUE-OUT') === 0 || up.indexOf('#EXT-X-CUE-IN') === 0) hasCue = true;
       var s = ln.trim();
       if (s && s.charAt(0) !== '#') {
         segs.push({ dur: dur == null ? 0 : dur, url: s, dir: dirOf(s) });

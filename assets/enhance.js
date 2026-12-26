@@ -32,35 +32,42 @@
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
   } catch (_) {}
 
-  /* ---------- 图片异步解码（不阻塞主线程/滚动） ---------- */
+  /* ---------- 图片异步解码与可见性分级（IntersectionObserver，零同步布局抖动） ---------- */
+  var imgIo = null;
+  if ('IntersectionObserver' in window) {
+    try {
+      imgIo = new IntersectionObserver(function (entries) {
+        for (var i = 0; i < entries.length; i++) {
+          var en = entries[i];
+          var img = en.target;
+          if (!img) continue;
+          if (en.isIntersecting) {
+            img.fetchPriority = 'high';
+            if (img.loading === 'lazy') img.loading = 'eager';
+          } else {
+            img.fetchPriority = 'low';
+            try { if (!img.complete) img.loading = 'lazy'; } catch (_) {}
+          }
+          try { imgIo.unobserve(img); } catch (_) {}
+        }
+      }, { rootMargin: '240px 240px' });
+    } catch (_) { imgIo = null; }
+  }
   function markImg(img) {
     try {
       if (!img || img.tagName !== 'IMG') return;
       if (!img.decoding) img.decoding = 'async';
-      if (img.getAttribute('data-cvprio') === '1') return; // 已按首屏可见性标记过，避免重复布局计算
-      var vw = window.innerWidth || 390, vh = window.innerHeight || 844;
-      var r = img.getBoundingClientRect();
-      var nearV = r.top < vh * 1.35 && r.bottom > -240;
-      var nearH = r.left < vw * 1.3 && r.right > -240;
-      if (nearV && nearH) {
-        img.fetchPriority = 'high';
-        if (img.loading === 'lazy') img.loading = 'eager';
-      } else {
-        img.fetchPriority = 'low';
-        try { img.loading = 'lazy'; } catch (_) {}
-      }
+      if (img.getAttribute('data-cvprio') === '1') return;
       img.setAttribute('data-cvprio', '1');
+      if (imgIo) imgIo.observe(img);
     } catch (_) {}
   }
   function sweep(root) {
     try {
       if (!root || root.nodeType !== 1) return;
       if (root.tagName === 'IMG') markImg(root);
-      var list = root.querySelectorAll ? root.querySelectorAll('img:not([decoding])') : null;
+      var list = root.querySelectorAll ? root.querySelectorAll('img:not([data-cvprio])') : null;
       if (list) for (var i = 0; i < list.length; i++) markImg(list[i]);
-      var more = root.querySelectorAll ? root.querySelectorAll('img:not([data-cvprio])') : null;
-      // 兜底：刚插入的图片立即按首屏可见性分级
-      if (more) for (var k = 0; k < more.length; k++) markImg(more[k]);
     } catch (_) {}
   }
   sweep(document);
@@ -91,7 +98,7 @@
       b.type = 'button';
       b.textContent = a.label;
       b.style.cssText = a.primary
-        ? 'flex:none;height:32px;padding:0 14px;border-radius:999px;border:0;background:linear-gradient(180deg,#4f8cff,#2f66e0);color:#fff;font-size:12.5px;font-weight:600;cursor:pointer;'
+        ? 'flex:none;height:32px;padding:0 14px;border-radius:999px;border:0;background:#ffffff;color:#07090f;font-size:12.5px;font-weight:650;cursor:pointer;'
         : 'flex:none;height:32px;padding:0 12px;border-radius:999px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#cfd6e4;font-size:12.5px;cursor:pointer;';
       b.addEventListener('click', function (e) {
         e.stopPropagation();
@@ -105,48 +112,11 @@
     return bar;
   }
 
-  /* ---------- Service Worker：新版本提示 + 手动更新 ---------- */
+  /* ---------- Service Worker：后台静默定时探测（更新弹窗统一交给主程序 UpdatePrompt，避免双弹窗冲突） ---------- */
   function initSwUpdate() {
     if (!('serviceWorker' in navigator)) return;
     var sw = navigator.serviceWorker;
-    var hadController = !!sw.controller;
-    var reloading = false;
-    sw.addEventListener('controllerchange', function () {
-      if (!reloading || !hadController) return;
-      reloading = false;
-      window.location.reload();
-    });
-    function promptUpdate(reg) {
-      if (!reg || !reg.waiting) return;
-      if (document.getElementById('cv-upd-bar')) return;
-      toastBar(
-        'cv-upd-bar',
-        '<b style="font-weight:650">发现新版本</b><span style="color:#93a0b5"> · 已下载完成，刷新即可用</span>',
-        [
-          { label: '稍后', close: true },
-          {
-            label: '立即更新',
-            primary: true,
-            close: true,
-            onClick: function () {
-              reloading = true;
-              try { reg.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch (_) {}
-              // 万一 SW 已自动接管（无 controllerchange），6 秒后兜底刷新
-              setTimeout(function () { if (reloading) { reloading = false; window.location.reload(); } }, 6000);
-            }
-          }
-        ]
-      );
-    }
     sw.ready.then(function (reg) {
-      if (reg.waiting && sw.controller) promptUpdate(reg);
-      reg.addEventListener('updatefound', function () {
-        var nw = reg.installing;
-        if (!nw) return;
-        nw.addEventListener('statechange', function () {
-          if (nw.state === 'installed' && sw.controller) promptUpdate(reg);
-        });
-      });
       // iOS 独立模式可能长时间不检查更新：回到前台且距上次检查 >30 分钟时主动 update()
       var lastCheck = Date.now();
       document.addEventListener('visibilitychange', function () {

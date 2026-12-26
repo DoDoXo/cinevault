@@ -41,6 +41,9 @@ import androidx.media3.common.VideoSize;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.database.StandaloneDatabaseProvider;
 import androidx.media3.datasource.DataSource;
+import androidx.media3.datasource.DataSpec;
+import androidx.media3.datasource.DefaultDataSource;
+import androidx.media3.datasource.TransferListener;
 import androidx.media3.datasource.cache.CacheDataSource;
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor;
 import androidx.media3.datasource.cache.SimpleCache;
@@ -52,6 +55,7 @@ import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
 import androidx.media3.ui.AspectRatioFrameLayout;
 import androidx.media3.ui.PlayerView;
 import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -105,6 +109,8 @@ public class NativePlayerActivity extends AppCompatActivity {
 
     private GestureDetector gestureDetector;
     private boolean longPressBoost = false;
+    private boolean ignoreGestureStream = false;
+    private MediaItem.SubtitleConfiguration activeSubtitleConfig = null;
     private Handler handler;
     private Runnable tickRunnable;
 
@@ -136,7 +142,7 @@ public class NativePlayerActivity extends AppCompatActivity {
         skipOutroStartMs = Math.max(0L, getIntent().getLongExtra(EXTRA_SKIP_OUTRO_START_MS, 0L));
         autoSkipIntro = getIntent().getBooleanExtra(EXTRA_AUTO_SKIP_INTRO, false);
         autoSkipOutro = getIntent().getBooleanExtra(EXTRA_AUTO_SKIP_OUTRO, false);
-        introSkipped = startPosMs >= Math.max(1L, skipIntroMs);
+        introSkipped = skipIntroMs > 0L && startPosMs >= skipIntroMs;
         outroSkipped = skipOutroStartMs > 0 && startPosMs >= skipOutroStartMs;
 
         if (title != null && !title.isEmpty()) {
@@ -234,16 +240,15 @@ public class NativePlayerActivity extends AppCompatActivity {
             }
         }
 
-        OkHttpClient client = new OkHttpClient.Builder()
-            .followRedirects(true)
-            .followSslRedirects(true)
-            .retryOnConnectionFailure(true)
+        OkHttpClient client = NativeUiPlugin.getSharedHttpClient().newBuilder()
             .connectTimeout(8, TimeUnit.SECONDS)
             .readTimeout(18, TimeUnit.SECONDS)
             .build();
 
         OkHttpDataSource.Factory httpFactory = new OkHttpDataSource.Factory(client)
             .setDefaultRequestProperties(headers);
+        // 包一层 DefaultDataSource，确保 content:// 外挂字幕与本地文件也能正常打开
+        DataSource.Factory baseDataSourceFactory = new DefaultDataSource.Factory(this, httpFactory);
 
         DefaultTrackSelector trackSelector = new DefaultTrackSelector(this);
         trackSelector.setParameters(
@@ -261,17 +266,21 @@ public class NativePlayerActivity extends AppCompatActivity {
             .setBufferDurationsMs(12000, 40000, 400, 800)
             .build();
 
-        // 512MB LRU 磁盘缓存：已看过的分片、重播/回拖/同一线路切集直接命中本地
+        // 512MB LRU 磁盘缓存：仅缓存稳定媒体分片，跳过 m3u8 清单、签名时效链接与本地/content URI
         SimpleCache mediaCache = getSharedMediaCache();
-        DataSource.Factory dataSourceFactory = httpFactory;
+        DataSource.Factory dataSourceFactory = baseDataSourceFactory;
         if (mediaCache != null) {
             try {
-                dataSourceFactory = new CacheDataSource.Factory()
+                DataSource.Factory cacheFactory = new CacheDataSource.Factory()
                     .setCache(mediaCache)
-                    .setUpstreamDataSourceFactory(httpFactory)
+                    .setUpstreamDataSourceFactory(baseDataSourceFactory)
                     .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR);
+                dataSourceFactory = () -> new SmartMediaDataSource(
+                    cacheFactory.createDataSource(),
+                    baseDataSourceFactory.createDataSource()
+                );
             } catch (Exception ignored) {
-                dataSourceFactory = httpFactory;
+                dataSourceFactory = baseDataSourceFactory;
             }
         }
 
@@ -387,7 +396,7 @@ public class NativePlayerActivity extends AppCompatActivity {
         long pos = player.getCurrentPosition();
         long dur = player.getDuration();
         if (autoSkipIntro && skipIntroMs > 1000L && !introSkipped && dur > skipIntroMs + 5000L
-            && pos >= skipIntroMs && pos < skipIntroMs + 15000L) {
+            && pos >= 300L && pos < skipIntroMs - 500L) {
             introSkipped = true;
             player.seekTo(skipIntroMs);
             Toast.makeText(this, "已自动跳过片头", Toast.LENGTH_SHORT).show();
@@ -552,6 +561,7 @@ public class NativePlayerActivity extends AppCompatActivity {
                 .setLabel(name)
                 .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
                 .build();
+            activeSubtitleConfig = cfg;
             long pos = player.getCurrentPosition();
             boolean playing = player.getPlayWhenReady();
             MediaItem updated = cur.buildUpon()
@@ -572,10 +582,46 @@ public class NativePlayerActivity extends AppCompatActivity {
     }
 
     /* ---------------- 手势 ---------------- */
+    private boolean isPointInView(View view, float rawX, float rawY) {
+        if (view == null || !view.isShown()) return false;
+        int[] loc = new int[2];
+        view.getLocationOnScreen(loc);
+        return rawX >= loc[0] && rawX <= loc[0] + view.getWidth()
+            && rawY >= loc[1] && rawY <= loc[1] + view.getHeight();
+    }
+
+    private boolean isTouchInsideInteractiveUi(MotionEvent ev) {
+        float x = ev.getRawX();
+        float y = ev.getRawY();
+        if (isPointInView(topBar, x, y) || isPointInView(btnRetry, x, y)) {
+            return true;
+        }
+        // 当顶部控制栏可见时（同步对应 PlayerView 控件显示），排除底部进度栏与中间播放按钮区域，防双击/长按误触
+        if (topBar != null && topBar.isShown()) {
+            float screenW = Math.max(1f, getResources().getDisplayMetrics().widthPixels);
+            float screenH = Math.max(1f, getResources().getDisplayMetrics().heightPixels);
+            if (y >= screenH * 0.76f) return true;
+            if (x >= screenW * 0.36f && x <= screenW * 0.64f
+                && y >= screenH * 0.34f && y <= screenH * 0.66f) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
         if (gestureDetector != null) {
             int act = ev.getActionMasked();
+            if (act == MotionEvent.ACTION_DOWN) {
+                ignoreGestureStream = isTouchInsideInteractiveUi(ev);
+                if (ignoreGestureStream) {
+                    MotionEvent cancel = MotionEvent.obtain(ev);
+                    cancel.setAction(MotionEvent.ACTION_CANCEL);
+                    gestureDetector.onTouchEvent(cancel);
+                    cancel.recycle();
+                }
+            }
             if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) {
                 if (longPressBoost) {
                     longPressBoost = false;
@@ -583,8 +629,14 @@ public class NativePlayerActivity extends AppCompatActivity {
                         player.setPlaybackParameters(new PlaybackParameters(SPEEDS[speedIdx]));
                     }
                 }
+                boolean wasIgnored = ignoreGestureStream;
+                ignoreGestureStream = false;
+                if (!wasIgnored) {
+                    gestureDetector.onTouchEvent(ev);
+                }
+            } else if (!ignoreGestureStream) {
+                gestureDetector.onTouchEvent(ev);
             }
-            gestureDetector.onTouchEvent(ev);
         }
         return super.dispatchTouchEvent(ev);
     }
@@ -612,7 +664,18 @@ public class NativePlayerActivity extends AppCompatActivity {
         if (pos <= 0) pos = lastPosMs;
         hideError();
         try {
-            player.setMediaItem(MediaItem.fromUri(Uri.parse(currentUrl)), Math.max(0L, pos));
+            MediaItem cur = player.getCurrentMediaItem();
+            MediaItem target;
+            if (cur != null) {
+                target = cur;
+            } else {
+                MediaItem.Builder mb = new MediaItem.Builder().setUri(Uri.parse(currentUrl));
+                if (activeSubtitleConfig != null) {
+                    mb.setSubtitleConfigurations(Collections.singletonList(activeSubtitleConfig));
+                }
+                target = mb.build();
+            }
+            player.setMediaItem(target, Math.max(0L, pos));
             player.prepare();
             player.setPlayWhenReady(true);
             Toast.makeText(this, "正在重试播放…", Toast.LENGTH_SHORT).show();
@@ -761,6 +824,71 @@ public class NativePlayerActivity extends AppCompatActivity {
                 }
             }
             return sharedMediaCache;
+        }
+    }
+
+    private static boolean shouldBypassCache(Uri uri) {
+        if (uri == null) return true;
+        String scheme = uri.getScheme();
+        if (scheme == null || (!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme))) {
+            return true;
+        }
+        String raw = uri.toString().toLowerCase();
+        String path = uri.getPath() != null ? uri.getPath().toLowerCase() : "";
+        if (path.endsWith(".m3u8") || path.endsWith(".mpd") || raw.contains(".m3u8?")) {
+            return true;
+        }
+        return raw.contains("verify=") || raw.contains("sign=") || raw.contains("token=")
+            || raw.contains("auth_key=") || raw.contains("expires=") || raw.contains("wssecret=")
+            || raw.contains("kanju");
+    }
+
+    private static final class SmartMediaDataSource implements DataSource {
+        private final DataSource cached;
+        private final DataSource direct;
+        private DataSource active;
+
+        SmartMediaDataSource(DataSource cached, DataSource direct) {
+            this.cached = cached;
+            this.direct = direct;
+        }
+
+        @Override
+        public void addTransferListener(TransferListener transferListener) {
+            cached.addTransferListener(transferListener);
+            direct.addTransferListener(transferListener);
+        }
+
+        @Override
+        public long open(DataSpec dataSpec) throws IOException {
+            active = shouldBypassCache(dataSpec != null ? dataSpec.uri : null) ? direct : cached;
+            return active.open(dataSpec);
+        }
+
+        @Override
+        public int read(byte[] buffer, int offset, int length) throws IOException {
+            return active != null ? active.read(buffer, offset, length) : C.RESULT_END_OF_INPUT;
+        }
+
+        @Override
+        public Uri getUri() {
+            return active != null ? active.getUri() : null;
+        }
+
+        @Override
+        public Map<String, List<String>> getResponseHeaders() {
+            return active != null ? active.getResponseHeaders() : Collections.emptyMap();
+        }
+
+        @Override
+        public void close() throws IOException {
+            if (active != null) {
+                try {
+                    active.close();
+                } finally {
+                    active = null;
+                }
+            }
         }
     }
 

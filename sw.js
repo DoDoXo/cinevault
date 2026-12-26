@@ -1,6 +1,30 @@
-/* 幕境 LUMIÈRE PWA Service Worker：外壳支持云端热更新与离线兜底，采集接口与同源代理走网络 */
-const CACHE = 'lumiere-shell-v61'
-const SHELL = ['./', './index.html', './offline.html', './manifest.webmanifest', './assets/kanju-C7v9K2mP.js', './assets/watchparty.js', './assets/adfilter.js', './assets/resilience.js', './assets/imgopt.js', './assets/prewarm.js?v=258', './assets/enhance.js?v=258', './assets/subtitle.js?v=258', './assets/ioshls.js?v=258', './assets/sync.js?v=258', './icons/icon-192.png?v=2', './icons/icon-512.png?v=2', './icons/apple-touch-icon.png?v=2']
+/* 幕境 LUMIÈRE PWA Service Worker：版本化静态外壳秒开 + 离线兜底 + 配额安全图片缓存 */
+const CACHE = 'lumiere-shell-v62'
+const SHELL = [
+  './',
+  './index.html',
+  './offline.html',
+  './manifest.webmanifest',
+  './assets/index-LbQbQm_Y.js?v=260',
+  './assets/index-qD7tQxXX.css?v=260',
+  './assets/watchparty.js?v=260',
+  './assets/adfilter.js?v=260',
+  './assets/resilience.js?v=260',
+  './assets/prewarm.js?v=260',
+  './assets/imgopt.js?v=260',
+  './assets/enhance.js?v=260',
+  './assets/subtitle.js?v=260',
+  './assets/ioshls.js?v=260',
+  './assets/sync.js?v=260',
+  './assets/kanju-C7v9K2mP.js?v=260',
+  './icons/icon-192.png?v=2',
+  './icons/icon-512.png?v=2',
+  './icons/apple-touch-icon.png?v=2'
+]
+
+function todayImgCache() {
+  return 'lumiere-img-v2-' + new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10)
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()))
@@ -11,50 +35,50 @@ self.addEventListener('message', (event) => {
 })
 
 self.addEventListener('activate', (event) => {
+  const curImgCache = todayImgCache()
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== IMG_CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== curImgCache).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   )
 })
 
-/* ---------------- 图片缓存（海报/封面秒开） ----------------
- * 图源大多是跨站直链（snzypic / niuniuzy / 百度图床…），以前是「永远走网络」。
- * 这里按天分桶缓存：同一天内回访、翻页、返回首页直接命中，不再重复下载和建连；
- * 第二天自动换新桶，顺带把失效/坏图清掉。缓存只增不阻塞渲染：命中就返回，没命中就网络拿完再顺手存一份。 */
-const IMG_CACHE = 'lumiere-img-v1-' + new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10)
-const IMG_MAX = 360
-let imgPruned = false
+/* ---------------- 图片缓存（动态按天分桶 + Opaque 配额保护） ----------------
+ * 跨站 opaque 响应在 Chrome/Safari 会按填充体积计入存储配额，因此严格控制单日上限（80 条，
+ * 其中 opaque 响应最多 64 条），既保证首屏/详情海报秒开，又不至于撑爆 iOS PWA 配额导致整壳被驱逐。 */
+const IMG_MAX = 80
+const OPAQUE_MAX = 64
+let lastPrunedDay = ''
 
 function isImageReq(req, url) {
   if (req.destination === 'image') return true
-  // 预取走 fetch()（destination 为空）：按 URL 判断是不是图片（含百度图床 gimg?fmt=webp&src=...jpg 这种查询串里带后缀的）
   return /\.(?:jpe?g|png|webp|avif|gif)(?:[^a-z0-9]|$)/i.test(url.pathname + url.search)
 }
 
-async function pruneOldImgCaches() {
-  if (imgPruned) return
-  imgPruned = true
+async function pruneOldImgCaches(curBucket) {
+  if (lastPrunedDay === curBucket) return
+  lastPrunedDay = curBucket
   try {
     const keys = await caches.keys()
-    await Promise.all(keys.filter((k) => k.indexOf('lumiere-img-') === 0 && k !== IMG_CACHE).map((k) => caches.delete(k)))
+    await Promise.all(keys.filter((k) => k.indexOf('lumiere-img-') === 0 && k !== curBucket).map((k) => caches.delete(k)))
   } catch (_) {}
 }
 
-async function trimImgCache(cache) {
+async function trimImgCache(cache, cap) {
   try {
     const keys = await cache.keys()
-    if (keys.length > IMG_MAX) {
-      const extra = keys.length - IMG_MAX
+    if (keys.length > cap) {
+      const extra = keys.length - cap
       for (let i = 0; i < extra; i++) await cache.delete(keys[i])
     }
   } catch (_) {}
 }
 
 async function handleImage(event, url) {
-  const cache = await caches.open(IMG_CACHE)
-  void pruneOldImgCaches()
+  const bucket = todayImgCache()
+  const cache = await caches.open(bucket)
+  void pruneOldImgCaches(bucket)
   let hit = null
   try { hit = await cache.match(url.href, { ignoreVary: true }) } catch (_) {}
   if (hit) return hit
@@ -63,12 +87,13 @@ async function handleImage(event, url) {
     try { res = await fetch(event.request) } catch (_) { res = await fetch(url.href, { mode: 'no-cors', credentials: 'omit' }) }
     if (res && (res.ok || res.type === 'opaque')) {
       try {
+        const cap = res.type === 'opaque' ? OPAQUE_MAX : IMG_MAX
         const copy = res.clone()
-        cache.put(url.href, copy).then(() => trimImgCache(cache)).catch(() => {})
+        cache.put(url.href, copy).then(() => trimImgCache(cache, cap)).catch(() => {})
       } catch (_) {}
     }
     return res
-  } catch (e) {
+  } catch (_) {
     return Response.error()
   }
 }
@@ -93,13 +118,14 @@ self.addEventListener('fetch', (event) => {
   const req = event.request
   if (req.method !== 'GET') return
   const url = new URL(req.url)
-  if (url.pathname.startsWith('/api/')) return // 同源 /api/proxy 实时穿透，严禁写入离线缓存
-  // 海报/封面图片（含跨站图源）：SW 缓存优先，回访 / 翻页 / 返回首页秒开
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/watch-api/')) return
+
+  // 海报/封面图片（含跨站图源）：按天缓存优先
   if (isImageReq(req, url)) {
     event.respondWith(handleImage(event, url))
     return
   }
-  if (url.origin !== self.location.origin) return // 采集站 / 视频流走网络
+  if (url.origin !== self.location.origin) return
 
   // 版本清单永远实时请求，不走离线缓存
   if (/\/version\.json$/i.test(url.pathname)) {
@@ -107,7 +133,7 @@ self.addEventListener('fetch', (event) => {
     return
   }
 
-  // 页面导航：网络优先并绕过浏览器 HTTP 缓存，离线时回退缓存的 index.html
+  // 页面导航：网络优先并绕过 HTTP 缓存，离线时回退缓存的 index.html
   if (req.mode === 'navigate') {
     event.respondWith(
       fetch(req.url, { cache: 'no-store', credentials: 'same-origin' })
@@ -123,10 +149,25 @@ self.addEventListener('fetch', (event) => {
     return
   }
 
-  // 脚本与样式：网络优先（12 秒超时回退缓存），保证移动网络下同步更新后 iOS/Android 都能稳定生效
+  // 脚本与样式：带 ?v= 版本串的资源不可变，走 Cache-First 秒开；无版本号的走 Network-First
   if (/\.(?:js|css)$/i.test(url.pathname)) {
+    if (url.searchParams.has('v')) {
+      event.respondWith(
+        caches.match(req).then((hit) => {
+          if (hit) return hit
+          return fetchWithTimeout(req, 12000, 'default').then((res) => {
+            if (res.ok) {
+              const copy = res.clone()
+              void caches.open(CACHE).then((c) => c.put(req, copy))
+            }
+            return res
+          })
+        })
+      )
+      return
+    }
     event.respondWith(
-      fetchWithTimeout(req, 12000, 'no-store')
+      fetchWithTimeout(req, 10000, 'no-store')
         .then((res) => {
           if (res.ok) {
             const copy = res.clone()
@@ -158,12 +199,16 @@ self.addEventListener('fetch', (event) => {
 
 /* ---------------- Web Push（一起看邀请通知） ---------------- */
 self.addEventListener('push', (event) => {
-  let d = {};
-  try { d = event.data ? event.data.json() : {}; } catch (_) { try { d = { body: event.data.text() }; } catch (__) {} }
+  let d = {}
+  try { d = event.data ? event.data.json() : {} } catch (_) { try { d = { body: event.data.text() } } catch (__) {} }
   const title = d.title || '幕境 LUMIÈRE'
   const body = d.body || '你有一条新通知'
   const tag = d.tag || 'cv-notify'
-  const url = d.url || './'
+  let safeUrl = './'
+  try {
+    const parsed = new URL(d.url || './', self.location.origin)
+    if (parsed.origin === self.location.origin) safeUrl = parsed.href
+  } catch (_) {}
   event.waitUntil(
     self.registration.showNotification(title, {
       body,
@@ -171,15 +216,18 @@ self.addEventListener('push', (event) => {
       renotify: true,
       icon: './icons/icon-192.png?v=2',
       badge: './icons/icon-192.png?v=2',
-      data: { url },
+      data: { url: safeUrl },
     })
   )
 })
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  let target = './'
-  try { target = new URL((event.notification.data && event.notification.data.url) || './', self.location.origin).href } catch (_) {}
+  let target = self.location.origin + '/'
+  try {
+    const parsed = new URL((event.notification.data && event.notification.data.url) || './', self.location.origin)
+    if (parsed.origin === self.location.origin) target = parsed.href
+  } catch (_) {}
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
       for (const c of list) {

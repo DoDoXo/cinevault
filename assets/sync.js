@@ -196,28 +196,30 @@
       setStatus('ok', '已同步 · ' + timeStr(lastSyncAt));
       return;
     }
-    var lastReload = 0;
-    try { lastReload = Number(sessionStorage.getItem('cv.sync.reloadAt') || 0); } catch (_) {}
+    var mergedFav = null;
+    var mergedHist = null;
     applyingRemote = true;
     try {
       // 保留本机隐私空间条目
       var privFav = safeParse(localStorage.getItem(KEY_FAV), []).filter(function (x) { return x && x.private; });
       var privHist = safeParse(localStorage.getItem(KEY_HIST), []).filter(function (x) { return x && x.private; });
-      origSet.call(localStorage, KEY_FAV, JSON.stringify(remoteFav.concat(privFav)));
-      origSet.call(localStorage, KEY_HIST, JSON.stringify(remoteHist.concat(privHist)));
+      mergedFav = remoteFav.concat(privFav);
+      mergedHist = remoteHist.concat(privHist);
+      origSet.call(localStorage, KEY_FAV, JSON.stringify(mergedFav));
+      origSet.call(localStorage, KEY_HIST, JSON.stringify(mergedHist));
       known.fav = mapOf(remoteFav);
       known.hist = mapOf(remoteHist);
     } finally {
       applyingRemote = false;
     }
     lastSyncAt = Date.now();
-    if (Date.now() - lastReload > 8000) {
-      try { sessionStorage.setItem('cv.sync.reloadAt', String(Date.now())); } catch (_) {}
-      setStatus('ok', '已拉取另一台设备的改动，正在刷新…');
-      setTimeout(function () { location.reload(); }, 260);
-    } else {
-      setStatus('ok', '已同步 · ' + timeStr(lastSyncAt) + '（下次启动生效）');
-    }
+    // 原地通知 React Store 刷新收藏与观看进度，不再强制刷新整页打断当前操作
+    try {
+      window.dispatchEvent(new CustomEvent('cv:sync-updated', {
+        detail: { favorites: mergedFav, history: mergedHist, at: lastSyncAt }
+      }));
+    } catch (_) {}
+    setStatus('ok', '已同步 · ' + timeStr(lastSyncAt));
   }
 
   function applyPendingIfSafe() {
@@ -443,15 +445,12 @@
 
   /* ---------------- 设置页卡片 ---------------- */
   var ui = {};
-  function statusLine() {
-    if (status.kind === 'syncing') return '<span style="color:#9ec5ff">' + status.text + '</span>';
-    if (status.kind === 'err') return '<span style="color:#ff9c9c">' + status.text + '</span>';
-    if (status.kind === 'ok') return '<span style="color:#8ee6b0">' + status.text + '</span>';
-    return '<span>' + status.text + '</span>';
-  }
   function renderStatus() {
     if (!ui.status || !document.documentElement.contains(ui.status)) return;
-    ui.status.innerHTML = statusLine();
+    ui.status.textContent = status.text;
+    ui.status.style.color = status.kind === 'syncing' ? '#e8edf7'
+      : status.kind === 'err' ? '#ff9c9c'
+      : status.kind === 'ok' ? '#8ee6b0' : '';
     if (ui.badge) {
       ui.badge.textContent = code ? ('同步码 ' + code) : '未开启';
       ui.badge.style.color = code ? '#8ee6b0' : '';
@@ -562,20 +561,36 @@
   }
 
   var injectTimer = null;
+  var moActive = false;
+  function stopSettingsMo() {
+    if (moActive) { try { mo.disconnect(); moActive = false; } catch (_) {} }
+  }
   function scheduleInject() {
+    if (location.hash.indexOf('#/settings') !== 0) { stopSettingsMo(); return; }
     if (injectTimer) return;
     injectTimer = setTimeout(function () {
       injectTimer = null;
       injectSettings();
+      if (document.getElementById('cvs-group')) stopSettingsMo();
     }, 120);
   }
   var mo = new MutationObserver(function () { scheduleInject(); });
+  function syncSettingsObserver() {
+    if (location.hash.indexOf('#/settings') === 0) {
+      injectSettings();
+      if (!document.getElementById('cvs-group') && !moActive && document.body) {
+        try { mo.observe(document.body, { childList: true, subtree: true }); moActive = true; } catch (_) {}
+      }
+    } else {
+      stopSettingsMo();
+    }
+  }
   function boot() {
-    try { mo.observe(document.body, { childList: true, subtree: true }); } catch (_) {}
-    window.addEventListener('hashchange', function () { draftCode = code; setTimeout(function () { injectSettings(); }, 200); applyPendingIfSafe(); });
+    syncSettingsObserver();
+    window.addEventListener('hashchange', function () { draftCode = code; syncSettingsObserver(); setTimeout(syncSettingsObserver, 200); applyPendingIfSafe(); });
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) flushOnHide();
-      else { scheduleInject(); if (code && status.kind !== 'err') { if (!pushing) void doSync(false); } applyPendingIfSafe(); }
+      else { syncSettingsObserver(); if (code && status.kind !== 'err') { if (!pushing) void doSync(false); } applyPendingIfSafe(); }
     });
     window.addEventListener('pagehide', flushOnHide);
     window.addEventListener('online', function () { if (code) void doSync(false); });
